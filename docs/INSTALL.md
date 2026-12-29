@@ -1,33 +1,37 @@
 # Installing paiku
 
-Two paths: **Docker Compose** (recommended for all new deployments) and **bare metal** (retained
-as a rollback target).
+Three paths: **standalone `paiku-cli` with prebuilt images** (recommended for all production and
+self-hosted deployments — no git checkout required), **Docker Compose from source** (for local
+development or preview builds), and **bare metal** (rollback path).
 
-## Docker Compose (Recommended)
+## 1. Standalone `paiku-cli` + Prebuilt Images (Recommended)
 
-Requirements: Docker Engine with Compose v2, and optional Python 3.12+ for `make` helper targets.
+Requirements: Docker Engine with Compose v2, Python 3.12+ (stdlib only — no `pip install` needed),
+and `curl`.
 
-### 1. Clone and configure
-
-```sh
-git clone https://github.com/sebastiankruk/paiku.git
-cd paiku
-make ensure-secrets       # creates .env (mode 0600) with generated secrets
-```
-
-`paiku.toml` holds every committed non-credential setting; `.env` holds every credential.
-To enable one-click SolarEdge V2 OAuth onboarding for users, add `PAIKU_SOLAREDGE_CLIENT_ID` and
-`PAIKU_SOLAREDGE_CLIENT_SECRET` to `.env`.
-
-### 2. Start the stack
+### Download and verify the CLI bundle
 
 ```sh
-# Local preview with OpenObserve + OTel Collector (ports 8085 / 5435 / 5085)
-make preview-up
-
-# Or build and run directly from source
-make start
+curl -fsSL -O https://github.com/sebastiankruk/paiku/releases/latest/download/paiku.pyz
+curl -fsSL -O https://github.com/sebastiankruk/paiku/releases/latest/download/SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
+
+`paiku.pyz` bundles `docker-compose.prebuilt.yml` and `docker-compose.monitoring.yml` and
+pulls prebuilt images from `ghcr.io/sebastiankruk/paiku` and `ghcr.io/sebastiankruk/paiku-nginx`.
+
+### Configure and start
+
+```sh
+python3 paiku.pyz install --dir /opt/paiku --public-url https://paiku.example.com/
+python3 paiku.pyz start --dir /opt/paiku --monitoring
+python3 paiku.pyz doctor --dir /opt/paiku
+```
+
+`install` generates `.env` (mode `0600`) with fresh secrets while preserving any existing
+`PAIKU_SECURITY_PASSWORD_SALT` (unless `--rotate-secrets` is passed). To enable one-click
+SolarEdge V2 OAuth onboarding for users, set plaintext `PAIKU_SOLAREDGE_CLIENT_ID` and
+`PAIKU_SOLAREDGE_CLIENT_SECRET` in `.env` (or pass them via the interactive installer).
 
 `deploy/docker-entrypoint.sh` waits for PostgreSQL 18, initializes fresh databases (creating
 tables, stamping `a5e0b7c2d9f1`, and applying additive Alembic migrations through `head`) or runs
@@ -35,16 +39,45 @@ tables, stamping `a5e0b7c2d9f1`, and applying additive Alembic migrations throug
 `scripts/apply_db_ddl.py`, and launches Gunicorn (or `python -m app.worker` for the worker
 container).
 
-### 3. Using standalone `paiku-cli`
+### Migrating an existing production database
+
+1. Pre-seed `.env` with production's exact existing `PAIKU_SECURITY_PASSWORD_SALT` (so encrypted
+   Energa credentials keep decrypting without re-entry) and plaintext SolarEdge OAuth credentials.
+2. Back up and restore your database dump (see below), then start the stack.
+3. Verify secret decryption across all tenants without printing any secret values:
+
+```sh
+docker compose -f /opt/paiku/docker-compose.prebuilt.yml exec -T web flask data verify_secrets
+```
+
+### Upgrading to a newer release
+
+```sh
+python3 paiku.pyz upgrade --dir /opt/paiku
+```
+
+## 2. Docker Compose from Source (Development / Preview)
+
+Requirements: Docker Engine with Compose v2 and Python 3.12+ for `make` helper targets.
+
+```sh
+git clone https://github.com/sebastiankruk/paiku.git
+cd paiku
+make ensure-secrets       # creates .env (mode 0600) with generated secrets
+make preview-up           # local preview with OpenObserve + OTel Collector (8085 / 5435 / 5085)
+# or: make start
+```
+
+`paiku.toml` holds every committed non-credential setting; `.env` holds every credential.
+
+To build `paiku.pyz` locally from a checkout:
 
 ```sh
 make build-cli-package
 python3 dist/cli/paiku.pyz install --dir /opt/paiku --public-url https://paiku.example.com/
-python3 dist/cli/paiku.pyz start --dir /opt/paiku --monitoring
-python3 dist/cli/paiku.pyz doctor --dir /opt/paiku
 ```
 
-## Bare Metal (Rollback Path)
+## 3. Bare Metal (Rollback Path)
 
 Tested on Ubuntu with Python 3.12 and PostgreSQL 14–18.
 

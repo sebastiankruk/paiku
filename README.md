@@ -44,7 +44,18 @@ Self-hosted, one host, one database. Licensed under
 
 ## Install
 
-**Recommended — Docker Compose + `paiku-cli`:**
+**Recommended — source-free `paiku-cli` + prebuilt GHCR images (no git checkout required):**
+
+```sh
+curl -fsSL -O https://github.com/sebastiankruk/paiku/releases/latest/download/paiku.pyz
+python3 paiku.pyz install --dir /opt/paiku --public-url https://paiku.example.com/
+python3 paiku.pyz start --dir /opt/paiku --monitoring
+python3 paiku.pyz doctor --dir /opt/paiku
+```
+
+See [`docs/INSTALL.md`](docs/INSTALL.md) for checksum verification and migration notes.
+
+**Or build and run from source:**
 
 ```sh
 git clone https://github.com/sebastiankruk/paiku.git
@@ -52,9 +63,6 @@ cd paiku
 make ensure-secrets       # provisions .env (mode 0600) with generated secrets
 make preview-up           # builds images and starts web, worker, postgres, nginx + OpenObserve
 ```
-
-Or install the standalone stdlib-only `paiku-cli` (`paiku`, `paiku-installer`, `paikupresync`)
-built with `make build-cli-package` (`dist/cli/paiku.pyz`).
 
 **Bare-metal rollback path:**
 
