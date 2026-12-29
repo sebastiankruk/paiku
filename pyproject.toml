@@ -21,7 +21,7 @@ build-backend = "setuptools.build_meta"
 # `python scripts/version.py sync` and must not be edited by hand.
 [project]
 name = "paiku"
-version = "0.19.0"
+version = "0.19.1"
 description = "Tracking production (with SolarEdge) and consumption (from Energa) of energy with photovoltaic installation"
 readme = "README.md"
 # 3.12, not 3.9: 3.9 reached end of life in October 2025, and reading TOML at runtime
