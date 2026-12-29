@@ -1,0 +1,134 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# admin/index.html #}
+{% extends "_i/adm.html" %}
+{% block title %}Panel Administracyjny Paiku{% endblock %}
+{% block adm_body %}
+<div class="container-fluid px-4">
+    <h1 class="mt-4">Użytkownicy{% 
+      if tenant.is_demo %}<span class="badge text-bg-info paiku-tenant-demo">DEMO</span>{% endif 
+ %}{% if tenant.is_disabled %}<span class="badge text-bg-secondary paiku-tenant-demo">DISABLED</span>{% endif %}</h1>
+    <ol class="breadcrumb mb-4">
+      <li class="breadcrumb-item active">{{ tenant.tenant_uuid }}</li>
+      <li class="breadcrumb-item active">{{ tenant.user_login }}</li>
+    </ol>
+    <div class="container-md paiku-tenants">
+
+      <div class="card border-1 rounded-lg mt-5 mx-5">
+        <div class="card-header">
+          Lista użytkowników
+        </div>
+        <div class="card-body">
+          <table id="tenant-users" class="table paiku-table">
+            <thead>
+                <tr>
+                  <th scope="col">Login</th>
+                  <th scope="col">Email</th>
+                  <th scope="col" class="paiku-non-mobile paiku-drop-2">Aktywny od</th>
+                  <th scope="col" class="paiku-non-mobile paiku-drop-1">Ostatnia zmiana</th>
+                  <th scope="col" class="paiku-non-mobile paiku-drop-3">Akcje</th>
+                </tr>
+            </thead>
+            <tbody>
+              
+              {% for user in users %}
+              <tr class="paiku-user-{{ user.status_tag }}">
+                <td class="paiku-elipsis paiku-with-icon" title="{{ user.login }} [{{ user.status_tag }}]">{{ user.login }}</td>
+                <td class="paiku-elipsis">{{ user.email }}</td>
+                <td class="paiku-datetime paiku-non-mobile paiku-drop-2">{{ user.create_ts }}</td>
+                <td class="paiku-datetime paiku-non-mobile paiku-drop-1">{{ user.update_ts }}</td>
+                <td class="paiku-drop-3">
+                  <form method="POST" action="{{ url_for('admin.user_action', tenant_id=tenant.tenant_id, action='password-reset', user_login=user.login) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm" {% if not user.is_active %}disabled{% endif %}>Reset hasła</button>
+                  </form>
+                  {% if not user.is_admin %}
+                    {% if user.is_active %}
+                    <form method="POST" action="{{ url_for('admin.user_action', tenant_id=tenant.tenant_id, action='deactivate', user_login=user.login) }}" class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <button type="submit" class="btn btn-outline-warning btn-sm">Deaktywacja</button>
+                    </form>
+                    {% else %}
+                    <form method="POST" action="{{ url_for('admin.user_action', tenant_id=tenant.tenant_id, action='activate', user_login=user.login) }}" class="d-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <button type="submit" class="btn btn-outline-warning btn-sm">Aktywacja</button>
+                    </form>
+                    {% endif %}
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card border-1 rounded-lg mt-5 mx-5">
+        <div class="card-header">
+          Operacje
+        </div>
+        <div class="card-body d-flex flex-wrap gap-2">
+          <button type="button" name="add-user" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addNewUserModal">Dodaj nowego użytkownika</button>
+          <form method="POST" action="{{ url_for('admin.user_action', tenant_id=tenant.tenant_id, action='password-reset') }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" name="passwd-reset" class="btn btn-outline-secondary btn-sm">Reset haseł</button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.user_action', tenant_id=tenant.tenant_id, action='activate') }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" name="activate-all" class="btn btn-outline-warning btn-sm">Aktywuj wszystkich</button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.user_action', tenant_id=tenant.tenant_id, action='deactivate') }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" name="deactivate-all" class="btn btn-outline-warning btn-sm">Deaktywuj wszystkich</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- New user modal -->
+      <div class="modal fade" id="addNewUserModal" tabindex="-1" aria-labelledby="addNewUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h1 class="modal-title fs-5" id="addNewUserModalLabel">Dodaj nowego użytkownika</h1>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.user_action', tenant_id=tenant.tenant_id, action='add-new-user') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <div class="modal-body">
+                <div class="form-floating mb-3">
+                    <input class="form-control" id="inputLogin" type="login" name="login" placeholder="Podaj login do nowego konta" />
+                    <label for="inputLogin">Login</label>
+                </div>
+                <div class="form-floating mb-3">
+                    <input class="form-control" id="inputEmail" type="email" name="email" placeholder="Email" />
+                    <label for="inputEmail">Adres email</label>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zamknij</button>
+                <button type="submit" class="btn btn-primary">Wyślij zaproszenie</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+    </div>
+</div>
+{% endblock %}
+

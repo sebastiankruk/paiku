@@ -1,0 +1,229 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# dashboard/gain.html #}
+{% extends "_i/dash.html" %}
+{% block title %}Analiza prosumencka - Zyski i oszczędności{% endblock %}
+{% block dash_body %}
+{% set docs_base = (config.SOURCE_URL or 'https://github.com/sebastiankruk/paiku') ~ '/blob/main/docs/SAVINGS.md' %}
+<div class="container-fluid px-4">
+  <h1 class="mt-4">Zyski i oszczędności</h1>
+  <ol class="breadcrumb mb-4">
+    <li class="breadcrumb-item active">
+      Zakres: {{ report.range_begin }} — {{ report.range_end }} · Obliczono: {{ report.computed_at }}
+    </li>
+  </ol>
+
+  {% if not report.has_energy_data %}
+  <div class="alert alert-info" data-state="no-data">
+    Brak danych pomiarowych energii dla wybranego okresu. Po zsynchronizowaniu odczytów SolarEdge i Energa tutaj pojawi się wyliczenie oszczędności.
+  </div>
+  {% elif not report.has_priced_data %}
+  <div class="alert alert-warning" data-state="no-tariff">
+    Brak przypisanych taryf dla wybranego zakresu dat ({{ report.unavailable_days }} dni bez taryfy).
+    Dodaj taryfy w sekcji <a href="{{ url_for('costs.tariffs') }}">Taryfy</a> lub załaduj zestaw startowy.
+  </div>
+  {% else %}
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-success h-100">
+        <div class="card-body">
+          <div class="text-muted small">Oszczędność łączna (brutto)</div>
+          <div class="display-6 fw-bold text-success" data-testid="savings-headline">{{ report.total_saving_gross | print_currency(report.currency) }}</div>
+          <div class="small text-muted">
+            Netto: {{ report.total_saving_net | print_currency(report.currency) }} ·
+            Bez PV: {{ report.total_without_pv_gross | print_currency(report.currency) }} ·
+            Z PV: {{ report.total_with_pv_gross | print_currency(report.currency) }}
+          </div>
+          {% if report.rounding_diff != 0 %}
+          <div class="small text-muted">Różnica zaokrągleń okresów: {{ report.rounding_diff | print_currency(report.currency) }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="text-muted small">Podział dni: rozliczone vs szacowane</div>
+          <div class="fs-5">
+            <span class="badge bg-primary">{{ report.audited_days }} dni rozliczonych wg faktur</span>
+          </div>
+          <div class="fs-5 mt-1">
+            <span class="badge bg-secondary">{{ report.modelled_days }} dni szacowanych wg taryf</span>
+          </div>
+          {% if report.unavailable_days > 0 %}
+          <div class="small text-warning mt-1">{{ report.unavailable_days }} dni bez taryfy (wyłączone z wyliczeń)</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="text-muted small">Pozycje informacyjne (nieodejmowane od oszczędności)</div>
+          {% if report.forfeited_deposit is not none %}
+          <div class="small mt-1">
+            <strong>Przepadły depozyt (12 mies.):</strong>
+            {{ report.forfeited_deposit | print_currency(report.currency) }}
+          </div>
+          {% elif report.forfeited_reason %}
+          <div class="small text-muted mt-1">
+            <strong>Przepadły depozyt:</strong> niedostępny — {{ report.forfeited_reason }}
+          </div>
+          {% endif %}
+          {% if report.capacity_bracket_effect is not none %}
+          <div class="small mt-1">
+            <strong>Efekt progu opłaty mocowej:</strong>
+            {{ report.capacity_bracket_effect | print_currency(report.currency) }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if not report.divergence_check.within_tolerance %}
+  <div class="alert alert-warning">
+    <strong>Uwaga: wykryto rozbieżność między rachunkami a modelem dziennym</strong>
+    (tolerancja {{ report.divergence_check.tolerance_pct }}% / {{ report.divergence_check.tolerance_abs }} {{ report.currency }}):
+    <ul class="mb-0 mt-1">
+      {% for div in report.divergence_check.divergences %}
+      <li>
+        Rachunek #{{ div.bill_id }} ({{ div.period_start }} — {{ div.period_end }}):
+        faktura {{ div.audited_gross | print_currency(report.currency) }} vs model {{ div.modelled_gross | print_currency(report.currency) }}
+        (różnica {{ div.diff_gross | print_currency(report.currency) }}, {{ div.diff_pct }}%).
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-chart-line me-1"></i> Skumulowane oszczędności</span>
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('dashboard.gain_export', **{'dp-start': report.range_begin, 'dp-end': report.range_end}) }}">
+        <i class="fas fa-download me-1"></i> Eksport JSON
+      </a>
+    </div>
+    <div class="card-body">
+      {{ apexchart('cumulative_savings', chart_options, chart_series_names, report.range_begin, report.range_end) }}
+    </div>
+  </div>
+
+  {% if report.audited_periods %}
+  <div class="card mb-4">
+    <div class="card-header">
+      <i class="fas fa-file-invoice-dollar me-1"></i> Rozliczone wg faktur (Audited)
+    </div>
+    <div class="card-body table-responsive">
+      <table class="table table-striped table-sm">
+        <thead>
+          <tr>
+            <th>Okres</th>
+            <th class="text-end">Pobór (kWh)</th>
+            <th class="text-end">Szacowany koszt brutto</th>
+            <th class="text-end">Zapłacono wg faktury</th>
+            <th class="text-end">Różnica</th>
+            <th class="text-end">Oszczędność brutto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in report.audited_periods %}
+          <tr>
+            <td>{{ b.period_start | paiku_format_date }} — {{ b.period_end | paiku_format_date }}</td>
+            <td class="text-end">{{ b.consumed_from_energa | format_number(precision=2) }}</td>
+            <td class="text-end">{{ b.costs | print_currency(report.currency) }}</td>
+            <td class="text-end">{{ b.amount_paid_gross | print_currency(report.currency) }}</td>
+            <td class="text-end">{{ b.bill_vs_estimate_gross | print_currency(report.currency) }}</td>
+            <td class="text-end fw-semibold">{{ b.pv_gain | print_currency(report.currency) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-header">
+      <i class="fas fa-calendar-alt me-1"></i> Szczegóły miesięczne (Modelowane wg taryf)
+    </div>
+    <div class="card-body table-responsive">
+      <table class="table table-striped table-sm">
+        <thead>
+          <tr>
+            <th>Okres</th>
+            <th>Źródło</th>
+            <th>Pewność taryfy</th>
+            <th class="text-end">Bez PV (kWh)</th>
+            <th class="text-end">Z PV (kWh)</th>
+            <th class="text-end">Koszt bez PV</th>
+            <th class="text-end">Koszt z PV</th>
+            <th class="text-end">Oszczędność brutto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in report.monthly_periods %}
+          <tr>
+            <td>{{ p.period }}</td>
+            <td>
+              {% if p.basis == 'audited' %}
+              <span class="badge bg-primary">rozliczony</span>
+              {% else %}
+              <span class="badge bg-secondary">szacowany</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if p.confidence == 'confirmed' %}
+              <span class="badge bg-success">potwierdzona</span>
+              {% elif p.confidence == 'assumed' %}
+              <span class="badge bg-warning text-dark">założona</span>
+              {% else %}
+              <span class="badge bg-danger">brak taryfy</span>
+              {% endif %}
+            </td>
+            <td class="text-end">{{ p.kwh_nopv | format_number(precision=2) }}</td>
+            <td class="text-end">{{ p.kwh_pv | format_number(precision=2) }}</td>
+            <td class="text-end">{{ p.cost_without_pv_gross | print_currency(report.currency) }}</td>
+            <td class="text-end">{{ p.cost_with_pv_gross | print_currency(report.currency) }}</td>
+            <td class="text-end fw-semibold">{{ p.saving_gross | print_currency(report.currency) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-header">
+      <i class="fas fa-circle-info me-1"></i> Założenia i metodologia (szacunek — faktura jest wiążąca)
+    </div>
+    <div class="card-body small">
+      <ul class="mb-0">
+        <li><strong>System rozliczeń:</strong> {{ report.settlement_regime }} (net-billing nie jest modelowany) — <a href="{{ docs_base }}#settlement-regime" target="_blank" rel="noopener">szczegóły</a>.</li>
+        <li><strong>Współczynnik depozytu:</strong> {{ report.deposit_coef }} — <a href="{{ docs_base }}#deposit-coefficient" target="_blank" rel="noopener">szczegóły</a>.</li>
+        <li><strong>Limit zamrożenia cen:</strong> roczny skumulowany pobór z sieci liczony osobno dla obu scenariuszy — <a href="{{ docs_base }}#withdrawal-limit" target="_blank" rel="noopener">szczegóły</a>.</li>
+        <li><strong>Opłaty stałe:</strong> abonamentowa, sieciowa stała, przejściowa i bazowa opłata mocowa są wyłączone z różnicy (płacone w obu scenariuszach) — <a href="{{ docs_base }}#fixed-charges" target="_blank" rel="noopener">szczegóły</a>.</li>
+        <li><strong>Granica danych rozliczonych i szacowanych:</strong> {{ report.audited_days }} dni rozliczonych vs {{ report.modelled_days }} dni modelowanych — <a href="{{ docs_base }}#measured-vs-modelled" target="_blank" rel="noopener">szczegóły</a>.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

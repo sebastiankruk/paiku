@@ -1,0 +1,1 @@
+../.agents/rules/paiku-standards.md

@@ -1,0 +1,30 @@
+{
+  "name": "paiku",
+  "//version": "Generated from pyproject.toml [project].version by `python scripts/version.py sync`. Do not edit the version field by hand; run that command instead.",
+  "version": "0.19.0",
+  "description": "Tracking production (with SolarEdge) and consumption (from Energa) of energy with photovoltaic installation",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebastiankruk/paiku.git"
+  },
+  "keywords": [
+    "photovoltaic",
+    "solar",
+    "energy",
+    "monitoring"
+  ],
+  "author": "Sebastian Ryszard Kruk <dev@kruk.me>",
+  "license": "AGPL-3.0-or-later",
+  "bugs": {
+    "url": "https://github.com/sebastiankruk/paiku/issues"
+  },
+  "homepage": "https://github.com/sebastiankruk/paiku",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "vitest": "^5.1.2"
+  }
+}

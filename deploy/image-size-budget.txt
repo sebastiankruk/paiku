@@ -1,0 +1,5 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# Maximum uncompressed Docker image size budget (in MB) for the backend image.
+# Checked by scripts/validate_image_size.py and `make validate-image-size`.
+550

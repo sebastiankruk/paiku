@@ -1,0 +1,152 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# profile/service_creds.html #}
+{% extends "_i/forms.html" %}
+{% block title %}Uwierzytelniające w serwisach oferujących dane na temat produkcji i konsumpcji{% endblock %}
+{% block forms_body %}
+<div class="card border-1 rounded-lg mt-5 mx-5">
+    <div class="card-header">
+        <h3 class="text-center font-weight-light my-4">Dane uwierzytelniające</h3>
+        <ul class="nav nav-tabs nav-justified card-header-tabs" role="tablist" id="serviceCredsTab">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="eo-tab" data-bs-toggle="tab" data-bs-target="#eo-pane" type="button" role="tab" aria-controls="eo-pane" aria-selected="true">Mój Licznik w Energa-Operator</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="se-tab" data-bs-toggle="tab" data-bs-target="#se-pane" type="button" role="tab" aria-controls="se-pane" aria-selected="false">SolarEdge API</button>
+            </li>
+        </ul>
+    </div>
+    <div class="card-body tab-content">
+        <div class="row mb-3 tab-pane fade show active" role="tabpanel" aria-labelledby="eo-tab" id="eo-pane">
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <div class="alert alert-info" role="alert">
+                    Jeżeli twoim operatorem energetycznym jest Energa-Operator, podaj swoje dane logowania do <a href="https://mojlicznik.energa-operator.pl/" rel="noopener noreferrer">https://mojlicznik.energa-operator.pl/</a>.
+                </div>
+                {% if 'Energa:-1' in sync_errors %}
+                <div class="alert alert-danger" role="alert">
+                    Problem z dostępem do danych portalu Energa Mój Licznik. Sprawdź swoje dane logowania.
+                </div>
+                {% endif %}
+                {% if eo_has_password %}
+                <div class="alert alert-success" role="alert">
+                    Hasło Energa-Operator jest zapisane (zaszyfrowane). Pozostaw pole puste, aby go nie zmieniać.
+                </div>
+                {% endif %}
+                <div class="col-md-6 mt-1">
+                    <div class="form-floating mb-3 mb-md-0">
+                        <input class="form-control" id="inputEnergaLogin" type="text" name="eo_login" placeholder="Energa-Operator" autocomplete="username" {% if eo_login %}value="{{ eo_login }}"{% endif %} />
+                        <label for="inputEnergaLogin">Login</label>
+                    </div>
+                </div>
+                <div class="col-md-6 mt-1">
+                    <div class="form-floating mb-3 mb-md-0">
+                        <input class="form-control" id="inputEnergaPassword" type="password" name="eo_password" placeholder="{% if eo_has_password %}Zapisane — pozostaw puste, aby zachować{% else %}Hasło do Energa-Operator{% endif %}" autocomplete="new-password" />
+                        <label for="inputEnergaPassword">Hasło{% if eo_has_password %} (zapisane){% endif %}</label>
+                    </div>
+                </div>
+                <div class="mt-4 mb-0 d-flex gap-2">
+                    <button class="btn btn-primary btn-login fw-bold" type="submit">Zapisz</button>
+                    {% if eo_has_password %}
+                    <button class="btn btn-outline-danger fw-bold" type="submit" name="action" value="clear_energa">Usuń dane Energa</button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+
+        <div class="row mb-3 tab-pane fade" role="tabpanel" aria-labelledby="se-tab" id="se-pane">
+            {% if se_legacy %}
+            <div class="alert alert-warning" role="alert">
+                Stary klucz API (v1) przestał działać 3 listopada 2026. Połącz instalację ponownie przez API v2, aby wznowić synchronizację.
+            </div>
+            {% elif se_oauth_connected %}
+            <div class="alert alert-success" role="alert">
+                Połączono z SolarEdge przez OAuth 2.0 (Site ID: <strong>{{ se_site_id }}</strong>).
+            </div>
+            {% elif se_fleet_connected %}
+            <div class="alert alert-success" role="alert">
+                Połączono z SolarEdge przy użyciu klucza Fleet API (Site ID: <strong>{{ se_site_id }}</strong>).
+            </div>
+            {% endif %}
+            {% if 'SolarEdge:-1' in sync_errors %}
+            <div class="alert alert-danger" role="alert">
+                Problem z dostępem do danych przez API SolarEdge. Połącz konto ponownie lub sprawdź klucz Fleet API.
+            </div>
+            {% endif %}
+
+            <div class="mb-4">
+                <h5>Połączenie jednym kliknięciem (OAuth 2.0)</h5>
+                {% if se_service_oauth_ready %}
+                <p class="text-muted">
+                    Kliknij przycisk poniżej i zatwierdź dostęp do swojej instalacji na stronie SolarEdge.
+                    Identyfikator instalacji (Site ID) zostanie pobrany automatycznie. Tylko właściciel instalacji może ją połączyć.
+                </p>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('profile.solaredge_authorize') }}" class="btn btn-primary fw-bold">Połącz z SolarEdge</a>
+                    {% if se_configured or se_legacy %}
+                    <form method="POST" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <button class="btn btn-outline-danger fw-bold" type="submit" name="action" value="disconnect_solaredge">Odłącz SolarEdge</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% else %}
+                <div class="alert alert-secondary" role="alert">
+                    Połączenie OAuth 2.0 nie jest skonfigurowane na tej instancji. Operator może ustawić
+                    <code>PAIKU_SOLAREDGE_CLIENT_ID</code> i <code>PAIKU_SOLAREDGE_CLIENT_SECRET</code> w pliku <code>.env</code>,
+                    lub możesz użyć klucza Fleet Access poniżej.
+                </div>
+                {% endif %}
+            </div>
+
+            <details class="mt-3" {% if se_fleet_connected %}open{% endif %}>
+                <summary class="fw-semibold mb-2">Opcjonalnie: klucz Fleet Access API (zaawansowane)</summary>
+                <form method="POST" class="mt-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <p class="text-muted small">
+                        Jeśli masz dostęp Fleet Access w portalu SolarEdge, możesz podać swój klucz <code>X-API-Key</code> i Site ID.
+                    </p>
+                    <div class="col-md-6 mt-1">
+                        <div class="form-floating mb-3 mb-md-0">
+                            <input class="form-control" id="inputSolaredgeSiteID" type="text" inputmode="numeric" name="se_site_id" placeholder="Site ID" {% if se_site_id %}value="{{ se_site_id }}"{% endif %} />
+                            <label for="inputSolaredgeSiteID">Site ID</label>
+                        </div>
+                    </div>
+                    <div class="col-md-6 mt-1">
+                        <div class="form-floating mb-3 mb-md-0">
+                            <input class="form-control" id="inputSolaredgeFleetKey" type="password" name="se_fleet_api_key" placeholder="{% if se_fleet_connected %}Zapisany — pozostaw puste, aby zachować{% else %}Fleet API Key{% endif %}" autocomplete="new-password" />
+                            <label for="inputSolaredgeFleetKey">Fleet API Key{% if se_fleet_connected %} (zapisany){% endif %}</label>
+                        </div>
+                    </div>
+                    <div class="mt-3 mb-0 d-flex gap-2">
+                        <button class="btn btn-secondary fw-bold" type="submit">Zapisz klucz Fleet API</button>
+                    </div>
+                </form>
+            </details>
+        </div>
+    </div>
+    <div class="card-footer d-flex justify-content-center show">
+        <div class="my-4">
+            <form method="POST" action="{{ url_for('tasks.schedule_sync', tenant_uuid=tenant_uuid) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-primary btn-block fw-bold">Synchronizuj dane</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{
+  // No database connection here, deliberately.
+  //
+  // This file used to carry one -- server, port, database, user and the password
+  // a database password in plain text -- which is a second declaration of how to connect, and a
+  // committed one. The connection is declared once now, as PAIKU_DB_URL in `.env`,
+  // because it holds a credential and a credential does not belong in a committed file.
+  //
+  // Re-adding it here means re-declaring the host, port, database and user somewhere a
+  // tool can read them, and two declarations of one connection drift: change the URL and
+  // this block keeps pointing at the old database, which fails as "no such table".
+  //
+  // To browse the local database, use the URL in `.env` directly — any client that
+  // accepts a connection string will take it. The SQLTools extension wants the parts
+  // separately, so it is the one client that cannot, and that is a limitation of the
+  // client rather than a reason to keep a credential in the repository.
+  "python.analysis.typeCheckingMode": "off",
+  "python.linting.pylintEnabled": true,
+  "python.linting.enabled": true,
+  "python.formatting.provider": "black",
+  "python.formatting.blackArgs": [
+    "--line-length",
+    "100",
+    "--indent-size",
+    "2",
+    "--skip-string-normalization"
+  ],
+  "pylint.ignorePatterns": [
+    "C0415",
+    "C0303"
+  ],
+<<<<<<< Updated upstream
+  "editor.defaultFormatter": "ms-python.black-formatter"
+}
+=======
+  "editor.defaultFormatter": "ms-python.black-formatter",
+  "python-envs.pythonProjects": [
+    {
+      "path": "",
+      "envManager": "ms-python.python:system",
+      "packageManager": "ms-python.python:pip"
+    }
+  ]
+}
+>>>>>>> Stashed changes

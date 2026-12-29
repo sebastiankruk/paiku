@@ -1,0 +1,55 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# admin/index.html #}
+{% extends "_i/adm.html" %}
+{% block title %}Panel Administracyjny Paiku{% endblock %}
+{% block adm_body %}
+<div class="container-fluid px-4">
+    <h1 class="mt-4">Klienci</h1>
+    <ol class="breadcrumb mb-4">
+        <li>Lista {{ tenants | count }} klientów zarejestrowanych w Paiku</li>
+    </ol>
+    <div class="container paiku-tenants">
+        <div class="row">
+          {% for tenant in tenants %}
+            <a href="{{url_for('admin.tenant', tenant_id=tenant.tenant_id) }}" class="card-link">
+              <div
+                class="card m-3 paiku-tenant paiku-tenant-{{ tenant.status }}{{ ' paiku-tenant-demo' if tenant.is_demo else '' }}"
+                data-bs-toggle="tooltip"
+                data-bs-placement="right" 
+                data-bs-custom-class="paiku-data-tooltip"
+                data-bs-html="true" 
+                data-bs-title="<div class='table'>{#
+                              #}<div class='tr'><span class='th col-1'>SolarEdge</span><span class='td col-sm-5'>{{ tenant.solaredge_update|replace(' ', '&nbsp;') }}</span></div>{#
+                              #}<div class='tr'><span class='th col-1'>Energa</span><span class='td col-sm-5'>{{ tenant.energa_update|replace(' ', '&nbsp;') }}</span></div>{% if tenant.good_update
+                              %}<div class='tr'><span class='th col-1'>Aktualizacja</span><span class='td col-sm-5'>{{ tenant.good_update|replace(' ', '&nbsp;') }}</span></div>{% endif %}{% if tenant.bad_update
+                              %}<div class='tr'><span class='th col-1'>Błąd aktualizacji</span><span class='td col-sm-5'>{{ tenant.bad_update|replace(' ', '&nbsp;') }}</span></div>{% endif %}{#
+                              #}</div>">
+                <i class="card-icon paiku-just-icon"></i>
+                <div class="card-body">
+                  <h5 class="card-title">{{ tenant.tenant_first_login }}</h5>
+                  <p class="card-text">{{ tenant.tenant_uuid }}</p>
+                </div>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

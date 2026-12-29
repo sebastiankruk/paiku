@@ -1,0 +1,110 @@
+/*
+ * Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+ *
+ * This file is part of the paiku project.
+ *
+ * paiku is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * paiku is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with paiku. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+.container.paiku-tenants .card.paiku-tenant {
+  max-width: 18rem;
+  cursor: pointer;
+}
+.container.paiku-tenants .card.paiku-tenant .card-icon {
+  position: absolute;
+  right: 0.7em;
+  top: 0.7em;
+}
+
+.paiku-tenant .card-header {
+  border-bottom: initial;
+}
+
+.card.paiku-tenant-ok {
+  background-color: rgb(var(--bs-success-rgb)); 
+  color: white;
+}
+.card.paiku-tenant-delayed {
+  background-color: rgb(var(--bs-warning-rgb)); 
+}
+.card.paiku-tenant-error {
+  background-color: rgb(var(--bs-danger-rgb)); 
+}
+.card.paiku-tenant-disabled {
+  background-color: rgb(var(--bs-dark-bg-subtle)); 
+  color: gray;
+}
+
+.card.paiku-tenant .paiku-just-icon::before {
+  font-size: 1.5em ;
+}
+
+.card.paiku-tenant-ok .paiku-just-icon::before {
+  content: "\f00c";
+}
+.card.paiku-tenant-delayed .paiku-just-icon::before {
+  content: "\f017";
+}
+.card.paiku-tenant-error .paiku-just-icon::before {
+  content: "\f071";
+}
+.card.paiku-tenant-disabled .paiku-just-icon::before {
+  content: "\f54c";
+}
+.card.paiku-tenant-demo .paiku-just-icon::before {
+  content: "\e4f3" !important;
+}
+
+
+.paiku-data-tooltip {
+  --bs-tooltip-bg: var(--bs-black);
+  white-space: nowrap;
+}
+.paiku-data-tooltip .tooltip-inner {
+  min-width: 18em;
+}
+.paiku-data-tooltip div.table {
+  display: table;
+  margin: 1em 0.5em 1em 0.5em;
+}
+.paiku-data-tooltip div.table div.tr {
+  display: table-row;
+}
+.paiku-data-tooltip div.table div.tr span.th {
+  display: table-cell;
+  font-weight: bold;  
+  text-align: right;
+  color: white;
+  padding-right: 0.5em;
+}
+.paiku-data-tooltip div.table div.tr span.td {
+  display: table-cell;
+  text-align: left;
+  color: white;
+}
+.card-link {
+  color: initial;
+  text-decoration: none;
+  max-width: unset;
+  width: unset;
+}
+.card-link:hover {
+  color: initial;
+  text-decoration: none;
+}
+h1 span.badge.paiku-tenant-demo {
+  margin-left: 0.5em;
+  font-size: medium;
+  vertical-align: top;
+}

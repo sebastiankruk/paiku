@@ -1,0 +1,57 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This file is part of the paiku project.
+#
+# paiku is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# paiku is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with paiku. If not, see <https://www.gnu.org/licenses/>.
+
+title = "paiku secret scanning"
+
+[extend]
+# The upstream default ruleset, unmodified. Every rule gitleaks ships is on, including the ones
+# that have historically produced false positives on other people's repositories. Turning rules
+# off here would mean maintaining a list of what gitleaks guesses wrong, which is a list that
+# has to be re-checked on every gitleaks upgrade.
+useDefault = true
+
+# There is deliberately no path allowlist, and that is a measurement rather than an omission.
+#
+# `purge-secrets-and-add-scanning` specified an allowlist covering the vendored JavaScript and
+# CSS bundles under `app/static/`, the generated SVGs, `LICENSE` and `.env.example`. It was
+# written before anything had been scanned, and the scan says the allowlist would suppress
+# nothing:
+#
+#   $ gitleaks dir .            # the whole working tree: 0 findings
+#   $ gitleaks git              # 548 commits of paiku-arch: 2 findings, both historical
+#
+# A path allowlist with nothing behind it is not a harmless safety margin. It is a path where a
+# real credential is invisible from then on, and the first person to add one would have no reason
+# to suspect it was being suppressed. Verified rather than assumed: a GitHub-PAT-shaped secret
+# planted in `app/static/script/paiku.js` is reported as `github-pat` by the unconfigured scan.
+# (The first attempt at that check planted `AKIAIOSFODNN7EXAMPLE`, which is AWS's documentation
+# key and which gitleaks allowlists by default -- a negative test with a value the scanner is
+# built to ignore proves nothing about the scanner.)
+#
+# If a false positive ever appears, the fix is a narrow rule with a stated reason:
+#
+#   [[allowlists]]
+#   description = "why this path, and what a real secret there would look like"
+#   paths = ['''^app/static/script/moment\.min\.js$''']
+#
+# One entry per path, never a directory. `^app/static/` would cover the seven first-party files
+# under it as well as every bundle added later, which is the same blank cheque
+# `scripts/check_license.py` used to hand out and no longer does.
+#
+# The two historical findings are handled in `.gitleaksignore` by fingerprint, not here: an
+# allowlist entry is a statement about a path, and those two are statements about two commits
+# that stopped being true the moment the files were deleted.

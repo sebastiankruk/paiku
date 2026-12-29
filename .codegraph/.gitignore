@@ -1,0 +1,4 @@
+# CodeGraph database (regenerated locally by `make codegraph-sync`)
+codegraph.db
+codegraph.db-*
+*.tmp

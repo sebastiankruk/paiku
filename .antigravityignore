@@ -1,0 +1,13 @@
+.env*
+!.env.example
+.venv/
+__pycache__/
+node_modules/
+dist/
+flask_session/
+.codegraph/codegraph.db
+.paiku-mempalace/
+*.log
+*.dump
+!.context/
+!.context/notes/

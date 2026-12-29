@@ -1,0 +1,171 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+{# index.html #}
+{% extends "_i/base.html" %}
+{% block title %}Regulamin &amp; Polityka Prywatności{% endblock %}
+{% block head %}
+  <link href="/static/style/index.css" rel="stylesheet" />
+{% endblock %}
+
+{#
+  The operator identity, resolved once. Each is either the configured value or an explicit
+  placeholder.
+
+  This page used to state that "firma Paiku.eu, z siedzibą w Gdańsku" was the administrator
+  of the personal data, that no data left Poland, and that Polish law governed. Those were
+  three claims paiku cannot make: they described a company, and they described one
+  operator's data handling rather than anyone's. paiku is self-hosted software -- whoever
+  installed it runs the service and is the data controller. So the page says that, and
+  names the operator from configuration where the operator has configured one.
+#}
+{#
+  Polish, because this is a Polish page. An English filename leaked into the sentence on
+  the first draft and read as though the page had been assembled from two sources.
+#}
+{% set operator_unset = "<em>nie został skonfigurowany przez operatora</em>" %}
+{% set operator_law_unset = "<em>nie została skonfigurowana przez operatora</em>" %}
+{% set operator_name = config.OPERATOR_NAME or operator_unset %}
+{% set operator_email = config.OPERATOR_CONTACT_EMAIL or operator_unset %}
+{% set governing_law = config.OPERATOR_GOVERNING_LAW or operator_law_unset %}
+
+{% block body %}
+<section class="tac-section bg-black text-white" id="terms">
+  <div class="container-sm px-5 pb-5">
+    <h1>Regulamin serwisu i Polityka Prywatności</h1>
+
+    <p class="lead">
+      Ten serwis jest <strong>oprogramowaniem open source</strong>, zainstalowanym przez
+      osobę trzecią. Nie jest to usługa świadczona przez autora paiku. Administratorem tego
+      serwisu — osobą odpowiedzialną za dane — jest <strong>operator, który je uruchomił</strong>.
+    </p>
+
+    <h2>§1. Postanowienia ogólne</h2>
+
+    <p>
+      Niniejsza strona opisuje zasady korzystania z tego serwisu oraz sposób przetwarzania
+      danych osobowych. Serwis umożliwia analizę wyprodukowanej i pobranej energii elektrycznej
+      z instalacji fotowoltaicznej. Korzystanie z serwisu oznacza zapoznanie się z poniższą
+      stroną.
+    </p>
+
+    <p>
+      Administrator tego serwisu: <strong>{{ operator_name|safe }}</strong>.<br>
+      Dane kontaktowe administratora: <strong>{{ operator_email|safe }}</strong>.
+    </p>
+
+    <p>
+      {% if not config.OPERATOR_NAME %}
+      <em>
+       Uwaga: powyższe dane nie zostały skonfigurowane przez operatora. Jeśli administratorem
+        tego serwisu jest osoba inna niż autor paiku, konfiguracja operatora powinna zostać
+        uzupełniona w pliku <code>paiku.toml</code> w sekcji <code>[operator]</code> — w tym
+        adres, pod który można skierować żądanie dostępu do danych.
+      </em>
+      {% endif %}
+    </p>
+
+    <h2>§2. Dane techniczne i ich wykorzystanie</h2>
+
+    <p>
+      Serwis przechowuje dane o wyprodukowanej energii z instalacji fotowoltaicznej oraz
+      o energii pobranej z sieci. Są one niezbędne do przeprowadzania analiz i udostępniania
+      raportów użytkownikowi.
+    </p>
+
+    <p>
+      Dane osobowe — adres e-mail, login, dane logowania — są przechowywane wyłącznie w celu
+      umożliwienia korzystania z serwisu, uwierzytelnienia użytkownika oraz wysłania wiadomości
+      o charakterze funkcjonalnym (potwierdzenie rejestracji, reset hasła).
+    </p>
+
+    <h2>§3. Polityka prywatności</h2>
+
+    <p>
+      Administratorem danych osobowych jest <strong>{{ operator_name|safe }}</strong>.
+      Dane są przetwarzane na podstawie wykonania umowy — świadczenia serwisu, którego
+      przedmiotem jest dostęp do danych o zużyciu energii — oraz uzasadnionego interesu
+      administratora polegającego na zapewnieniu bezpieczeństwa serwisu.
+    </p>
+
+    <p>
+      Użytkownik ma prawo dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia
+      przetwarzania, wniesienia sprzeciwu oraz przenoszenia danych. Z żądaniem należy zwrócić
+      się do administratora na adres podany powyżej.
+    </p>
+
+    <p>
+      Usunięcie konta powoduje niezwracalne usunięcie danych tego konta, w tym danych o zużyciu
+      energii, zapisanych w bazie tego serwisu.
+    </p>
+
+    <p>
+      <strong>Zakres odpowiedzialności za hosting.</strong> Paiku jest oprogramowaniem
+      i nie świadczy usługi. Administratora serwisu, dostawców energii i operatorów skrzynki
+      pocztowej wybiera operator. Jakikolwiek transfer danych poza terytorium Rzeczypospolitej
+      Polskiej — wynikający z wyboru operatora, na przykład z serwera poczty elektronicznej
+      lub z kopii zapasowej poza Polską — jest sprawą operatora, nie autora oprogramowania.
+      Paiku nie dokonuje takich transferów samodzielnie i nie kontroluje ich.
+    </p>
+
+    <p>
+      Administrator jest odpowiedzialny za spełnienie obowiązków wynikających z ustawy o ochronie
+      danych osobowych oraz ogólnego rozporządzenia o ochronie danych osobowych (RODO) w zakresie
+      dotyczącym prowadzonego serwisu. Paiku dostarcza oprogramowanie służące realizacji tego
+      obowiązku i nie zastępuje administratora.
+    </p>
+
+    <h2>§4. Oprogramowanie</h2>
+
+    <p>
+      Paiku jest rozpowszechniane na licencji
+      <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public License,
+      wersja 3 lub nowsza</a>. Kod źródłowy tej wersji jest dostępny pod adresem:
+      {% if config.SOURCE_URL %}
+      <a href="{{ config.SOURCE_URL }}">{{ config.SOURCE_URL }}</a>.
+      {% else %}
+      <em>nie została skonfigurowana przez operatora</em>
+      {% endif %}
+    </p>
+
+    <p>
+      Licencja nie stanowi gwarancji poprawności obliczeń dotyczących taryf, kosztów ani
+      oszczędności. Wyniki zależą od danych, których oprogramowanie nie kontroluje, oraz od
+      stawek obowiązujących u operatora sieci energetycznej.
+    </p>
+
+    <h2>§5. Postanowienia końcowe</h2>
+
+    <p>
+      Administrator może zmienić niniejszy regulamin w dowolnym czasie. Zmiana obowiązuje od
+      chwili jej opublikowania w tym miejscu.
+    </p>
+
+    <p>
+      W sprawach nieuregulowanych zastosowanie ma prawo właściwe dla {{ governing_law|safe }}.
+      {% if not config.OPERATOR_GOVERNING_LAW %}
+      <em>Prawo właściwe nie zostało skonfigurowane przez operatora.</em>
+      {% endif %}
+    </p>
+
+  </div>
+</section>
+{% endblock %}
+
+{% block footer_scripts %}
+<!-- Core theme JS-->
+<script src="/static/script/index.js"></script>
+{% endblock %}

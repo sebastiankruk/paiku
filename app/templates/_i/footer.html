@@ -1,0 +1,54 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<footer class="py-4 bg-light mt-auto">
+  <div class="container-fluid px-4">
+      <div class="d-flex flex-column small gap-2">
+        {#
+          Section 5(d) of the AGPL requires four things of whoever runs this: a notice that
+          it is licensed under the AGPL, that it carries no warranty, that it comes under
+          the licence, and where to read it. A copyright line alone satisfies none of them,
+          and section 13 is only discharged if a user of the *running instance* can see the
+          offer -- so the source link is rendered here rather than left in a file nobody
+          reads.
+
+          This used to read "Copyright © paiku.eu 2023". paiku was a service then; as
+          self-hosted software the copyright is the project's and the operator is whoever
+          runs this instance.
+        #}
+        <div>
+          Paiku {{ paiku_version }} &mdash; free software under the
+          <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General Public
+          License v3 or later</a>. It comes with <strong>ABSOLUTELY NO WARRANTY</strong>.
+          {% if config.OPERATOR_NAME %}Run by {{ config.OPERATOR_NAME }}.{% endif %}
+        </div>
+
+        <div>
+          {% if config.SOURCE_URL %}
+          <a href="{{ config.SOURCE_URL }}">Source code for this deployment</a>
+          &middot;
+          {% else %}
+          <em>Source location is not configured.</em> If you run a modified version, section 13
+          of the licence requires you to offer its source to the people using it &mdash; set
+          <code>operator.source_url</code> in <code>paiku.toml</code>.
+          &middot;
+          {% endif %}
+          <a href="/terms-conditions">Regulamin &amp; Polityka Prywatności</a>
+        </div>
+      </div>
+  </div>
+</footer>

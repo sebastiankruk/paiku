@@ -1,0 +1,44 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{% macro freshness_status_tooltip(title, data_updates, needs_bills, bills_incorrect ) %} 
+<li class="breadcrumb-item active"
+    data-bs-toggle="tooltip"
+    data-bs-placement="right" 
+    data-bs-html="true" 
+    data-bs-custom-class="paiku-update-tooltip"
+    data-bs-title="<ul>
+        <li><span class='label'>Ostatnie dane z SolarEdge</span>: <span class='value'>{{ data_updates.solaredge_update }}</span></li>
+        <li><span class='label'>Ostatnie dane z Energa</span>: <span class='value'>{{ data_updates.energa_update }}</span></li>
+        {% if data_updates.bad_update == None %}
+        <li><span class='label'>Ostatnia aktualizacja</span>: <span class='value'>{{ data_updates.good_update }}</span></li>
+        {% else %}
+        <li><span class='label'>Ostatnia aktualizacja (nieudana) </span>: <span class='value'>{{ data_updates.bad_update }}</span></li>
+        <li><span class='label'>... (udana)</span>: <span class='value'>{{ data_updates.good_update }}</span></li>
+        {% endif %}
+        {% if needs_bills %}<li class='text-warning'>Dla danych sprzed <strong>1 kwietnia 2022</strong> potrzebujemy informacje o rachunkach aby poprawnie oszacować energię w wirtualnym magazynie energii</li>{% endif %}
+        {% if bills_incorrect %}<li class='text-warning'>Daty wprowadzonych rachunków są niepoprawne</li>{% endif %}
+</ul>
+">
+{{ title }} 
+{% if needs_bills or bills_incorrect %}
+<em class="fas fa-exclamation-triangle text-warning"></em>
+{% else %}
+<em class="fas fa-circle-info"></em>
+{% endif %}
+</li>
+{% endmacro %}

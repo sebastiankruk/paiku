@@ -1,0 +1,14 @@
+[Unit]
+Description=uWSGI instance to serve Paiku
+After=network.target
+
+[Service]
+User=sebastiankruk
+Group=sebastiankruk
+
+WorkingDirectory=/opt/paiku.eu/paiku
+Environment="PATH=/opt/paiku.eu/paiku/.venv/bin"
+ExecStart=/opt/paiku.eu/paiku/.venv/bin/uwsgi --ini paiku.ini
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<html lang="en">
+  <head>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XCRHX2RZHD"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-XCRHX2RZHD');
+    </script>
+
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>{% block title %}{% endblock %} | Paiku - Twoje Fotowoltaiczne Haiku</title>
+    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
+    <script src="https://code.jquery.com/jquery-3.6.1.min.js"></script>
+    {# Google fonts #}
+    <link href="https://fonts.googleapis.com/css?family=Varela+Round" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i" rel="stylesheet" />
+    {# Code Bootstrap CSS #}
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-gH2yIJqKdNHPEq0n4Mqa/HGKIhSkIHeL5AyhkYV8i59U5AR6csBvApHHNl/vI1Bx" crossorigin="anonymous">
+    {# Paiku CSS #}
+    <link rel="stylesheet" href="/static/style/paiku.css?vb={{ vb }}">
+    <link rel="stylesheet" href="/static/style/cookiealert.css">
+    {# fontawesome ICONS #}
+    <script src="https://kit.fontawesome.com/4f9b182326.js" crossorigin="anonymous"></script>
+
+    {% block head %}{% endblock %}
+  </head>
+  <body class="{% block body_class %}d-flex flex-column h-100{% endblock %} {{ demo_tag }}" id="{{ body_id }}">
+    
+    {% block navigation %}
+    <!-- Navigation-->
+    <nav class="navbar navbar-expand-lg navbar-light fixed-top" id="mainNav">
+      <div class="container px-4 px-lg-5">
+          <a class="navbar-brand" href="/#page-top">&nbsp;</a>
+          <button class="navbar-toggler navbar-toggler-right" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
+              Menu
+              <i class="fas fa-bars"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navbarResponsive">
+              <ul class="navbar-nav ms-auto">
+                  <li class="nav-item"><a class="nav-link" href="/#about">O Paiku</a></li>
+                  <li class="nav-item"><a class="nav-link" href="/#goals">Cele</a></li>
+                  <li class="nav-item"><a class="nav-link" href="/#contact">Kontakt</a></li>
+                  {#
+                  {% if current_user.is_authenticated %}
+                  <li class="nav-item paiku-login-btn"><a class="nav-link btn btn-primary" href="{{url_for('profile.logout') }}">Wyloguj się</a></li>
+                  {% else %}
+                  <li class="nav-item paiku-login-btn"><a class="nav-link btn btn-primary" href="{{url_for('profile.login') }}">Zaloguj się</a></li>
+                  {% endif %}
+                  #}
+                </ul>
+          </div>
+      </div>
+    </nav>
+    {% endblock %}
+
+    {% block body %}
+    {% endblock %}
+
+    <div class="vstack mt-5 gap-2 col-md-5 mx-auto container-fluid container-sm fixed-top" style="z-index: 1090">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {# Categories: success (green), info (blue), warning (yellow), danger (red) #}
+      {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible" role="alert">
+          <span>{{ message }}</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div> 
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    </div>
+
+
+    {# Bootstrap JavaScript #}
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.5/dist/umd/popper.min.js" integrity="sha384-Xe+8cL9oJa6tN/veChSP7q+mnSPaj5Bcu9mPX5F5xIGE0DVittaqT5lorf0EI7Vk" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.0/dist/js/bootstrap.min.js" integrity="sha384-ODmDIVzN+pFdexxHEHFBQH3/9/vQ9uori45z4JjnFsRydbmQbmL5t1tQ0culUzyK" crossorigin="anonymous"></script>
+    
+    {# Paiku JavaScript #}
+    <script type="text/javascript" src="/static/script/paiku.js?vb={{ vb }}" ></script>
+
+    <!-- START Bootstrap-Cookie-Alert -->
+    <div class="alert text-center cookiealert" role="alert">
+      <b>Ciasteczkowe haiku</b> &#x1F36A; 
+      Ciasteczka zbieram,
+      dane z sieci gromadzę,
+      dla Twojego dobra.
+      <a href="/terms-conditions" target="_blank">Szczegóły</a>
+
+      <button type="button" class="btn btn-primary btn-sm acceptcookies">
+          Zgoda
+      </button>
+    </div>
+
+    {#
+    A footer block, so every page extending this base carries the section 5(d) notices.
+    It was absent: index.html and terms_and_conditions.html extend this base, and the
+    latter declared no footer of its own -- so the terms page, the one page where a licence
+    notice is most likely to be wanted, rendered none at all.
+  #}
+  {% block footer %}{% include '_i/footer.html' %}{% endblock %}
+
+  {% block footer_scripts %}{% endblock %}
+
+    <script type="text/javascript">
+      $(function () {
+          $('[data-bs-toggle="tooltip"]').tooltip()
+      })
+  </script>
+  
+    <script src="/static/script/cookiealert.js"></script>
+    <!-- END Bootstrap-Cookie-Alert -->    
+
+  </body>
+</html>

@@ -1,0 +1,147 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This file is part of the paiku project.
+#
+# paiku is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# paiku is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with paiku. If not, see <https://www.gnu.org/licenses/>.
+#
+# What a data defect report needs. Every field earns its place by being the thing that
+# differs between "cannot reproduce" and "reproduced on the second try":
+#
+#   version        which release, or which commit on main
+#   method         how it is deployed -- the difference between a bare-metal and a
+#                  containerised stack is a different database, a different proxy and a
+#                  different log path, so every other answer depends on this one
+#   PostgreSQL     14 and 18 differ in plans; "it is slow" means nothing without it
+#   tenant, dates  the minimum needed to look at the same rows we would
+name: Bug report
+description: Something in paiku does not do what it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this.
+
+        **Do not report a vulnerability here.** `SECURITY.md` explains why, and gives an
+        address that does not require a GitHub account.
+
+        **Do not include credentials**, a session cookie, a `.env` file, or a screenshot
+        containing one. `PAIKU_DB_URL`, `PAIKU_SECRET_KEY` and a reset-token link are all
+        enough to impersonate an account.
+
+  - type: input
+    id: version
+    attributes:
+      label: paiku version
+      description: >-
+        The version in the footer of any page, or the output of
+        `python3 scripts/version.py check` on your checkout. "latest" is not an answer.
+      placeholder: "0.11.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How is this deployed?
+      description: The difference changes which database, proxy and log path to look at.
+      options:
+        - Bare metal, from the install script
+        - Bare metal, by hand
+        - Docker or compose
+        - Another — described below
+    validations:
+      required: true
+
+  - type: input
+    id: postgres
+    attributes:
+      label: PostgreSQL version
+      description: >-
+        `SELECT version();` — the full line. Query plans differ between 14 and 18, so a
+        performance report without this cannot be acted on.
+      placeholder: "PostgreSQL 16.4 (Debian 16.4-1)"
+    validations:
+      required: true
+
+  - type: input
+    id: tenant
+    attributes:
+      label: Tenant
+      description: >-
+        The `tenant_uuid` from the tenants table, or "demo". Needed for anything about
+        displayed figures.
+      placeholder: "0f3c...-uuid"
+    validations:
+      required: false
+
+  - type: input
+    id: dates
+    attributes:
+      label: Date range
+      description: >-
+        For a data defect, the range whose figures are wrong. A single day is usually
+        enough to reproduce; three years is not.
+      placeholder: "2024-03-01 to 2024-03-31"
+    validations:
+      required: false
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+      placeholder: >-
+        Ran `flask data sync`, expected daily figures for March, got one row for
+        2024-03-31 and nothing before it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: >-
+        Starting from a clean checkout if you can. If you cannot, say what you tried —
+        "cannot reproduce on a fresh database" is a real answer.
+      placeholder: |
+        1. install per docs/INSTALL.md
+        2. cp .env.example .env, fill in the four required values
+        3. ./paiku-cli.sh data sync <uuid> true
+        4. open /dashboard
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: >-
+        From `paiku.log`, `/var/log/uwsgi/uwsgi.log` or `/var/log/paiku-cron.log`. Redact
+        anything that looks like a credential, an email address or a token.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for this.
+          required: true
+        - label: I read SECURITY.md and this is not a vulnerability.
+          required: true
+        - label: This report contains no credentials, cookies or `.env` content.
+          required: true

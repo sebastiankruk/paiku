@@ -1,0 +1,49 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# dashboard/storage.html #}
+{% extends "_i/dash.html" %}
+{% block title %}Analiza prosumencka - Wirtualny Magazyn Energii{% endblock %}
+{% block dash_body %}
+<div class="container-fluid px-4">
+    <h1 class="mt-4">Wirtualny Magazyn Energii</h1>
+    <ol class="breadcrumb mb-4">
+        {{ freshness_status_tooltip('Produkcja i zużycie energii', data_updates, needs_bills, bills_incorrect) }}
+    </ol>
+    {{ apexchart('in_storage', chart_options, chart_series_names, range_begin, range_end) }}
+    <div class="alert alert-secondary">
+    Wirtualny magazyn energii na dzień <span class="text-dark">{{ range_end }}</span> zawiera <b>{{ in_storage }}</b> energii wprowadzonej po dniu <span class="text-primary">{{ energy_age | paiku_format_date }}</span>
+    <i class="fa-regular fa-circle-question breadcrumb-item active"
+        role="alert"
+        data-bs-toggle="tooltip"
+        data-bs-placement="right" 
+        data-bs-html="true" 
+        data-bs-custom-class="paiku-update-tooltip wide"
+        data-bs-title="<h4>Ustawa o Odnawialnych Źródłach Energii</h4>
+            <h5>Dz. U. 2015 poz. 478</h5>        
+            <h6>Art 4.11</h6>
+            <p>Prosument energii odnawialnej w ramach rozliczenia, o którym mowa w ust. 1,
+            nie odbierze energii elektrycznej wprowadzonej do sieci dystrybucyjnej
+            elektroenergetycznej w okresie 12 miesięcy od daty jej wprowadzenia do sieci
+            zgodnie z ust. 5, to nieodebraną energią dysponuje sprzedawca, o którym mowa
+            w art. 40 ust. 1a, w celu pokrycia kosztów rozliczenia, w tym opłat, o których
+            mowa w ust. 4;</p>"></i>
+    </div>
+</div>
+{% endblock %}
+
+

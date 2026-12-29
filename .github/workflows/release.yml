@@ -1,0 +1,290 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This file is part of the paiku project.
+#
+# paiku is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# paiku is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with paiku. If not, see <https://www.gnu.org/licenses/>.
+#
+# A release is a consequence of merging a release branch, not a separate manual step.
+# The tag, the release entry and the artefact are all cut from the same merge, so they
+# cannot disagree with each other or with the changelog.
+#
+# On the rule that only `release/*` may merge to `main`:
+#
+# This workflow *checks* that rule rather than relying on it, because GitHub has no
+# setting for it. Branch protection can require a pull request, reviews and status
+# checks, but it cannot say "only branches matching this pattern may be merged" -- that
+# would let anyone who can open a pull request choose the source branch, which is the
+# thing the rule exists to prevent. So the check lives here: if the merge that bumped
+# the version did not come from a `release/` branch, the run fails and no tag is made.
+#
+# That is deliberately later than a failing status check on the pull request. A required
+# check that is red on every non-release branch trains you to ignore red checks, and a
+# red gate has to mean something for that to be true. See the comment in quality.yml.
+#
+# An ordinary merge finishes green having done nothing: the "is this a release?" test
+# keys on the version having *changed*, not on the tag being absent, which would read
+# every merge as a release attempt before any release existed.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_current:
+        description: 'Publish the current main version (skips version-diff and release-branch checks)'
+        required: false
+        default: false
+        type: boolean
+
+# One release at a time, and a queued release is never cancelled: unlike the quality
+# workflow, where cancelling is right, here a cancel after the tag exists would leave a
+# release with no entry.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  # Tag and release creation.
+  contents: write
+  # Publish container images to GHCR.
+  packages: write
+  # Reading `commits/{sha}/pulls` to attribute a merge to its head branch.
+  #
+  # Without this the attribution check cannot run, and it does not fail open -- it fails
+  # closed, which is worse. `gh api` returns a JSON error object on 403, the check sees
+  # something that does not begin with `release/`, and it refuses the release with a
+  # misleading message naming a branch nobody merged from. That is how the first release
+  # of this workflow was blocked, on `main` at 582f452, by a permission and not by a
+  # violation. Fail-closed is right for a gate; a gate that fails closed for the wrong
+  # reason needs the reason to be distinguishable, which is what the check on the API
+  # response does below.
+  pull-requests: read
+
+jobs:
+  release:
+    name: Tag, publish and attach the artefact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Whether this merge is a release is decided by comparing the version against
+          # the commit before it, and on a merge commit the shallow default of one
+          # commit does not supply that parent. A gate that silently reads the wrong
+          # parent because of a clone depth is one nobody trusts afterwards.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # Nothing downstream trusts a version the repository itself disagrees with, so
+      # this runs before anything is read out of it.
+      - name: Check the version declarations agree
+        run: python scripts/version.py check
+
+      - name: Read the version
+        id: version
+        run: echo "version=$(python scripts/version.py show)" >> "$GITHUB_OUTPUT"
+
+      # The changelog section and the declared version are two sources of truth, and the
+      # failure this prevents is a tag on 0.11.0 whose entry is still called UNRELEASED
+      # -- a tag pointing at something nobody can describe. The section is the release
+      # body verbatim: a release entry that paraphrases the changelog is a second
+      # description to keep in agreement, and the agreement is what goes stale.
+      - name: Collect the release notes
+        run: |
+          python scripts/changelog.py "${VERSION}" > release_notes.md
+          echo "Release notes: $(wc -l < release_notes.md) lines"
+          head -3 release_notes.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      # A merge to main is a release only if it changed the version. Comparing against
+      # the parent also makes the rule self-maintaining: after 0.10.0 is tagged, an
+      # ordinary feature merge leaves the version alone, so there is nothing to do and
+      # the run is green. Only the merge that bumps the version tries again, and only
+      # that one faces the branch check below.
+      #
+      # Keying on "this version has no tag" instead would be simpler and wrong for the
+      # first release: nothing has ever been tagged here, so it would read every merge
+      # -- including the one that merges this file -- as an attempt to release.
+      - name: Is this merge a release?
+        id: release
+        run: |
+          if [ "${FORCE_PUBLISH}" = "true" ]; then
+            echo "previous: <manual publish>"
+            echo "current:  ${VERSION_CURRENT}"
+            echo "is-release=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Manual publish requested for ${VERSION_CURRENT}."
+            exit 0
+          fi
+          if ! git rev-parse --verify "${GITHUB_SHA}^" >/dev/null 2>&1; then
+            echo "previous: <none>"
+            echo "current:  ${VERSION_CURRENT}"
+            echo "is-release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Initial root commit has no parent; skipping automated release."
+            exit 0
+          fi
+          # The parent is read defensively: before 0.10.0 pyproject.toml declared no
+          # version at all, so "no version" has to read as "the version changed" rather
+          # than crash on the first release this workflow ever cuts.
+          BEFORE="$(git show "${GITHUB_SHA}^:pyproject.toml" \
+            | python -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read()).get("project", {}).get("version", ""))')"
+          AFTER="${VERSION_CURRENT}"
+          echo "previous: ${BEFORE}"
+          echo "current:  ${AFTER}"
+          if [ "$BEFORE" = "$AFTER" ]; then
+            echo "is-release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${AFTER} did not change; nothing to release."
+          else
+            echo "is-release=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${BEFORE} -> ${AFTER}: this merge is a release."
+          fi
+        env:
+          VERSION_CURRENT: ${{ steps.version.outputs.version }}
+          FORCE_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_current }}
+
+      # Everything below concerns an actual release. An ordinary merge stops here,
+      # green, having done nothing.
+      - name: Refuse unless the merge came from a release branch
+        if: steps.release.outputs.is-release == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.publish_current)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          # `commits/{sha}/pulls` is how you find out which pull request a commit
+          # arrived on, and it works on a push event -- which is all this workflow has,
+          # and on a manual re-run too. A direct push has no merge behind it to
+          # attribute, which is the case this refuses.
+          RESPONSE="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" 2>&1 || true)"
+          if echo "$RESPONSE" | head -1 | grep -q '^{'; then
+            # gh printed an error object, not a list. Treating it as "merged from
+            # nothing" and reporting a branch violation would name a branch nobody
+            # merged from and send the reader looking in the wrong place, so the two
+            # failures are reported as themselves.
+            echo "::error::Could not read the pull request behind ${SHA}."
+            echo "::error::The workflow needs the 'pull-requests: read' permission to do this."
+            echo "::error::API said: $(echo "$RESPONSE" | head -c 300)"
+            exit 1
+          fi
+          HEADS="$(echo "$RESPONSE" | jq -r '.[].head.ref')"
+          if [ -z "$HEADS" ]; then
+            echo "::error::The version was bumped by a direct push, not by a pull request."
+            echo "::error::Releases are cut by merging a release/* branch into ${GITHUB_REF_NAME}."
+            exit 1
+          fi
+          echo "Merged from: $(echo "$HEADS" | tr '\n' ' ')"
+          if echo "$HEADS" | grep -qv '^release/'; then
+            echo "::error::This commit came from a branch that is not release/*."
+            echo "::error::Merged from: $(echo "$HEADS" | tr '\n' ' ')"
+            echo "::error::Releases are cut by merging a release/* branch into ${GITHUB_REF_NAME}."
+            exit 1
+          fi
+
+      - name: Skip if the tag already exists
+        id: existing
+        if: steps.release.outputs.is-release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Idempotent on purpose. Re-running must not fail, or the one legitimate
+          # re-run -- after fixing a typo in the notes -- is indistinguishable from a
+          # broken pipeline and gets ignored the next time it matters.
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "already-released=true" >> "$GITHUB_OUTPUT"
+            echo "v${VERSION} already exists; nothing to do."
+          else
+            echo "already-released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The tag and the release entry are created from this commit, not from whatever
+      # `main` happens to hold when the job gets a runner.
+      - name: Create the tag
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            --method POST \
+            --field "ref=refs/tags/v${VERSION}" \
+            --field "sha=${GITHUB_SHA}"
+          echo "Tagged v${VERSION} at ${GITHUB_SHA}"
+
+      # Built and verified here rather than on a maintainer's machine: a build step
+      # using one platform's syntax is then caught by the release process instead of by
+      # the person deploying the artefact. The build script verifies the archive it
+      # wrote, so what is published is what was checked.
+      - name: Build and verify the release artefact and CLI bundle
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        run: |
+          pip install build
+          python scripts/build_release.py
+          python scripts/build_cli_package.py
+
+      - name: Log in to GitHub Container Registry
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push container images
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          docker build -f deploy/Dockerfile --build-arg APP_VERSION="${VERSION}" --build-arg PAIKU_REVISION="${GITHUB_SHA::7}" \
+            -t "ghcr.io/${REPO_OWNER}/paiku:${VERSION}" -t "ghcr.io/${REPO_OWNER}/paiku:latest" .
+          docker build -f deploy/Dockerfile.nginx \
+            -t "ghcr.io/${REPO_OWNER}/paiku-nginx:${VERSION}" -t "ghcr.io/${REPO_OWNER}/paiku-nginx:latest" .
+          docker push "ghcr.io/${REPO_OWNER}/paiku:${VERSION}"
+          docker push "ghcr.io/${REPO_OWNER}/paiku:latest"
+          docker push "ghcr.io/${REPO_OWNER}/paiku-nginx:${VERSION}"
+          docker push "ghcr.io/${REPO_OWNER}/paiku-nginx:latest"
+
+      # The release entry carries the changelog section verbatim and the artefact
+      # alongside it, so a reader of the release sees the same words as a reader of the
+      # repository and can install exactly what was built.
+      - name: Create the release and attach the artefacts
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v${VERSION}" \
+            --title "v${VERSION}" \
+            --notes-file release_notes.md \
+            --verify-tag \
+            "dist/paiku-${VERSION}.tar.gz#paiku-${VERSION}.tar.gz" \
+            "dist/cli/paiku.pyz#paiku-${VERSION}.pyz" \
+            "dist/cli/SHA256SUMS.txt#cli-SHA256SUMS.txt"
+          echo "::notice::Published https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}"
+
+      - name: Report
+        if: success() && steps.release.outputs.is-release == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SKIPPED: ${{ steps.existing.outputs.already-released }}
+        run: |
+          if [ "$SKIPPED" = "true" ]; then
+            echo "::notice::v${VERSION} was already released; no tag created."
+          else
+            echo "::notice::Published https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}"
+          fi

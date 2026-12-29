@@ -1,0 +1,66 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+#
+# paiku-mempalace Scope Configuration (strictly isolated under wing: paiku)
+wing: paiku
+
+scopes:
+  - app
+  - cli
+  - costs
+  - deploy
+  - docs
+  - migrations
+  - openspec/specs
+  - scripts
+  - setup
+  - tests
+  - Makefile
+  - docker-compose.yml
+
+convos_scopes:
+  - .context/ai-memory
+
+exclude:
+  - "**/__pycache__/**"
+  - "**/*.pyc"
+  - "**/node_modules/**"
+  - "**/.git/**"
+  - "**/dist/**"
+  - "**/build/**"
+  - "**/.venv/**"
+  - "**/.pytest_cache/**"
+  - "**/.mypy_cache/**"
+  - "**/.ruff_cache/**"
+  - "**/.codegraph/**"
+  - "**/.paiku-mempalace/**"
+  - "**/flask_session/**"
+  - "**/instance/**"
+  - "**/app/static/img/**"
+  - "**/.context/notes/**"
+  - "**/.context/ai-memory/archive/**"
+  - "**/.DS_Store"
+  - "**/*.log"
+  - "**/*.dump"
+  - "**/.env*"
+  - "**/.env.example"
+  - "**/*.key"
+  - "**/*.pem"
+  - "**/*.pfx"
+  - "**/*.pkcs12"
+  - "**/*.crt"
+  - "**/*secret*"
+  - "**/*credential*"
+  - "**/*password*"

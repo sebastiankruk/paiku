@@ -1,0 +1,2 @@
+# m h  dom mon dow   command
+05 *  *   *   *     /opt/paiku.eu/paiku/ingest_measures.sh >> /var/log/paiku-cron.log 2>&1

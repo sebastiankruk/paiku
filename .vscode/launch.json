@@ -1,0 +1,148 @@
+{
+  // Use IntelliSense to learn about possible attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "inputs": [
+    {
+      "id": "cliParams",
+      "type": "promptString",
+      "description": "Paiku CLI params",
+      "default": "data run_sync"
+    }
+  ],
+  "configurations": [
+    {
+      "name": "Paiku",
+      "type": "debugpy", 
+      "python": "${cwd}/.venv/bin/python3",
+      "request": "launch",
+      "module": "flask",
+      "env": {
+        "FLASK_APP": "app",
+        "FLASK_ENV": "development",
+        "FLASK_DEBUG": "1",
+        "PAIKU_PUBLIC_URL": "http://localhost:5001"
+      },
+      "args": [
+        "run",
+        "--port",
+        "5001",
+        //        "--no-debugger",
+        "--no-reload"
+      ],
+      "jinja": true,
+      "justMyCode": true
+    },
+    {
+      "name": "Paiku update_calculations tenant=1",
+      "type": "debugpy",
+      "python": "${cwd}/.venv/bin/python3.12",
+      "request": "launch",
+      "module": "flask",
+      "env": {
+        "FLASK_APP": "app",
+        "FLASK_ENV": "development",
+        "FLASK_DEBUG": "1"
+      },
+      "args": [
+        "data",
+        "update_calculations",
+        "1",
+        "true",
+        "2023-10-10"
+      ],
+      "jinja": true,
+      "justMyCode": true
+    },
+    {
+      "name": "Paiku Sync tenant=5",
+      "type": "debugpy",
+      "python": "${cwd}/.venv/bin/python3.12",
+      "request": "launch",
+      "module": "flask",
+      "env": {
+        "FLASK_APP": "app",
+        "FLASK_ENV": "development",
+        "FLASK_DEBUG": "1"
+      },
+      "args": [
+        "data",
+        "sync",
+        "96c18f48-f3f5-4c2a-aa4a-d2f6dbf04d88",
+        "True"
+      ],
+      "jinja": true,
+      "justMyCode": true
+    },
+    {
+      "name": "Paiku Sync tenant=2",
+      "type": "debugpy",
+      "python": "${cwd}/.venv/bin/python3.12",
+      "request": "launch",
+      "module": "flask",
+      "env": {
+        "FLASK_APP": "app",
+        "FLASK_ENV": "development",
+        "FLASK_DEBUG": "1"
+      },
+      "args": [
+        "data",
+        "sync",
+        "559254e6-56c0-450f-9343-634dc4339cad",
+        "False"
+      ],
+      "jinja": true,
+      "justMyCode": true
+    },
+    {
+      "name": "Paiku Sync tenant=1",
+      "type": "debugpy",
+      "python": "${cwd}/.venv/bin/python3.12",
+      "request": "launch",
+      "module": "flask",
+      "env": {
+        "FLASK_APP": "app",
+        "FLASK_ENV": "development",
+        "FLASK_DEBUG": "1"
+      },
+      "args": [
+        "data",
+        "sync",
+        "a6d6c70b-0daf-4487-8f14-1e7c8eeaf288",
+        "False"
+      ],
+      "jinja": true,
+      "justMyCode": true
+    },
+    // Removed: "Paiku test load", which ran `flask data test`. There is no `data test`
+    // command — app/cli/data registers initdb, sync, schedule_syncs, run_sync,
+    // update_calculations and get_password_hash. Demo-data generation moved into the
+    // database and this launcher was left behind pointing at a command that no longer
+    // exists, so it could only ever produce a "No such command" error. Use "Python: Flask
+    // CLI" below and type the command.
+    {
+      "name": "Python: Flask CLI",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "flask",
+      "env": {
+        "FLASK_APP": "app",
+        "FLASK_ENV": "development",
+        "FLASK_DEBUG": "1",
+        "PATH": "${env:PATH}:/opt/x11/bin"
+      },
+      "args": "${input:cliParams}",
+      "jinja": true,
+      "justMyCode": true
+    },
+    {
+      "name": "Python: Current File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "_comment": [
+    "Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)",
+    "",
+    "This file is part of the paiku project.",
+    "",
+    "paiku is free software: you can redistribute it and/or modify it under the terms of the",
+    "GNU Affero General Public License as published by the Free Software Foundation, either",
+    "version 3 of the License, or (at your option) any later version.",
+    "",
+    "paiku is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;",
+    "without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    "See the GNU Affero General Public License for more details.",
+    "",
+    "You should have received a copy of the GNU Affero General Public License along with paiku.",
+    "If not, see <https://www.gnu.org/licenses/>.",
+    "",
+    "The notice is in a `_comment` array because this is JSON and JSON has no comment syntax.",
+    "`scripts/check_license.py` does not require a header in a `.json` file for the same reason:",
+    "requiring one would make the gate unsatisfiable, since `package.json` cannot carry a comment.",
+    "The companion `.markdownlint-cli2.jsonc` is JSONC, which can, and is checked.",
+    "",
+    "markdownlint configuration for paiku. Which files are linted is decided in",
+    ".markdownlint-cli2.jsonc; what they are held to is here.",
+    "",
+    "Every rule not named below is on at its default. The rules turned off are each off for a",
+    "reason stated next to them, because a rule disabled with no reason is indistinguishable",
+    "from a rule never noticed.",
+    "",
+    "BASELINE, measured rather than guessed. `markdownlint-cli2 --no-globs README.md` against",
+    "this file's predecessor commit, with no configuration at all, reported 86 findings in",
+    "README.md alone:",
+    "",
+    "    57  MD013/line-length          14  MD060/table-column-style",
+    "    11  MD033/no-inline-html        2  MD040/fenced-code-language",
+    "     1  MD051/link-fragments        1  MD047/single-trailing-newline",
+    "",
+    "Across every Markdown file tracked in the repository at that commit it reported 575. Both",
+    "counts are zero now, so the baseline allowance this project would normally carry is 0 and",
+    "is recorded as 0 rather than as a large number with the failures grandfathered in. The one",
+    "finding worth naming is MD051: README.md linked to `#why-agpl` after the heading became",
+    "`## Licence`. A linter that is configured to forgive everything teaches its users nothing,",
+    "and the cheapest way to make that true was to fix 86 findings, most of them trailing",
+    "newlines and table pipes.",
+    "",
+    "Three rules are off outright, and these are the reasons:",
+    "",
+    "  MD033 inline HTML      The README badges and the terms page are written in HTML on",
+    "                         purpose. MD040, on fences, is the rule that would catch a",
+    "                         block of markup that has been pasted in by mistake.",
+    "",
+    "  MD041 first heading    The licence header is the first line of most documents, and",
+    "                         `scripts/check_license.py` is what requires it to be there.",
+    "",
+    "  MD046 code block style Fenced blocks, sometimes indented inside a list item. The rule",
+    "                         fires on the indented ones and would mean unindenting every"
+  ],
+
+  "default": true,
+
+  "MD013": {
+    "_comment": [
+      "Line length, at 110 rather than the default 80 or the tidier 100.",
+      "",
+      "These documents wrap prose at 90-95 and have tables wider than that. Setting 80 meant",
+      "rewrapping every document; setting 100 produced 206 findings that were all 101-109",
+      "characters, which is the range that trains people to ignore the rule. 110 keeps the",
+      "rule on, catches the lines that are genuinely too long, and passes the ones that are",
+      "merely two characters over.",
+      "",
+      "Code blocks and tables are exempt: a table row is as long as its widest cell, so the",
+      "rule would measure the table rather than the prose."
+    ],
+    "line_length": 110,
+    "code_blocks": false,
+    "tables": false,
+    "headings": true
+  },
+
+  "MD024": {
+    "_comment": [
+      "Duplicate headings, checked among siblings only.",
+      "",
+      "ARCHITECTURE.md, INSTALL.md and DEPLOYMENT.md each carry a `## If it goes wrong` or a",
+      "`## What it does not do`. Those repeat across documents on purpose -- they are the",
+      "headings a reader looks for -- and the default setting would call that a defect."
+    ],
+    "siblings_only": true
+  },
+
+  "MD033": false,
+
+  "MD041": false,
+
+  "MD046": false,
+
+  "MD029": {
+    "_comment": [
+      "Ordered list prefix, one_or_ordered.",
+      "",
+      "The task lists under `openspec/` are numbered per section, so `1. 2. 3.` restarts",
+      "several times in one file by design. The default would require every list to start at",
+      "1 or to be all-ones; neither is what these lists are."
+    ],
+    "style": "one_or_ordered"
+  }
+}

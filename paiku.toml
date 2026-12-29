@@ -1,0 +1,132 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+# paiku — application configuration
+#
+# Every setting that is not a credential is declared here. Credentials live in `.env`
+# (gitignored) and are documented in `.env.example`.
+
+# --------------------------------------------------------------------------
+[application]
+# --------------------------------------------------------------------------
+
+# Flask's debug mode. Must be false in production / behind any public proxy.
+debug = false
+
+# Canonical public origin used to construct all absolute links (email confirmation,
+# password reset, OAuth redirect URI docs). Always include trailing slash.
+public_url = "https://www.paiku.eu/"
+
+# Number of reverse proxies in front of the application (for Werkzeug ProxyFix).
+# Set to 0 when exposed directly without a proxy, 1 behind nginx or Cloudflare Tunnel.
+trusted_proxy_hops = 1
+
+# Rate limiting defaults (Flask-Limiter). Raise or disable in local dev/test via env.
+ratelimit_enabled = true
+ratelimit_default = "200 per hour"
+ratelimit_login = "10 per minute"
+
+# --------------------------------------------------------------------------
+[database]
+# --------------------------------------------------------------------------
+
+pool_recycle = 35
+pool_timeout = 7
+pool_pre_ping = true
+
+# --------------------------------------------------------------------------
+[session]
+# --------------------------------------------------------------------------
+
+type = "filesystem"
+cookie_name = "paiku"
+cookie_secure = true
+cookie_httponly = true
+cookie_samesite = "Lax"
+permanent_lifetime_days = 7
+csrf_time_limit = 3600
+
+# --------------------------------------------------------------------------
+[mail]
+# --------------------------------------------------------------------------
+
+server = "smtp.googlemail.com"
+port = 465
+use_ssl = true
+use_tls = false
+default_sender = "info@paiku.eu"
+
+# --------------------------------------------------------------------------
+[logging]
+# --------------------------------------------------------------------------
+
+file = "paiku.log"
+format = "%(asctime)s %(levelname)-8s %(name)-8s %(message)s"
+date_format = "%Y-%m-%d-%H:%M:%S"
+level = "INFO"
+
+# --------------------------------------------------------------------------
+[observability]
+# --------------------------------------------------------------------------
+
+# OpenTelemetry service name and exporter configuration.
+# Set otel_traces_exporter = "none" to disable exporting (no-op mode).
+otel_service_name = "paiku"
+otel_traces_exporter = "none"
+otel_exporter_otlp_endpoint = "http://otel-collector:4318"
+otel_log_format = "json"
+
+# --------------------------------------------------------------------------
+[formatting]
+# --------------------------------------------------------------------------
+
+date_format = "%Y-%m-%d"
+timezone = "Europe/Warsaw"
+
+# --------------------------------------------------------------------------
+[operator]
+# --------------------------------------------------------------------------
+
+name = ""
+source_url = "https://github.com/sebastiankruk/paiku"
+contact_email = "info@paiku.eu"
+governing_law = ""
+
+# --------------------------------------------------------------------------
+[ingest]
+# --------------------------------------------------------------------------
+
+page_load_timeout = 10
+
+# SolarEdge V2 quota, rate-limit, and public endpoint URL settings.
+# OAuth app credentials live in `.env` as PAIKU_SOLAREDGE_CLIENT_ID / _SECRET.
+solaredge_daily_call_cap = 300
+solaredge_max_calls_per_sync = 10
+solaredge_token_url = "https://monitoringapi.solaredge.com/v2/oauth2/token"
+solaredge_authorize_url = "https://connect.solaredge.com/authorize"
+
+# --------------------------------------------------------------------------
+[savings]
+# --------------------------------------------------------------------------
+
+# Feature flag for /dashboard/gain and /charts/cumulative_savings.
+enabled = true
+
+# Default net-metering virtual-storage return coefficient (used when no
+# tenant.power override applies). Stored alongside every figure.
+deposit_coef = 0.8
+
+# Display currency and locale for monetary formatting (via Flask-Babel).
+currency = "PLN"
+locale = "pl_PL"

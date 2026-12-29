@@ -1,0 +1,152 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# index.html #}
+{% extends "_i/base.html" %}
+{% block title %}Witamy w Paiku{% endblock %}
+{% block head %}
+  <link href="/static/style/index.css" rel="stylesheet" />
+{% endblock %}
+{% block body %}
+  <!-- Masthead-->
+  <header class="masthead">
+      <div class="container px-4 px-lg-5 d-flex h-100 align-items-center justify-content-center">
+          <div class="d-flex justify-content-center">
+              <div class="text-center">
+                  <h1 class="mx-auto my-0 text-uppercase">Paiku</h1>
+                  <h2 class="text-white-60 mx-auto mt-2 mb-5">Twoje fotowoltaiczne haiku.</h2>
+                  {% if current_user.is_authenticated %}
+                  <a class="btn btn-primary" href="{{url_for('profile.register') }}">Zaczynamy</a>
+                  {% else %}
+                  <a class="btn btn-primary" href="{{url_for('dashboard.index') }}">Zaczynamy</a>
+                  {% endif %}
+              </div>
+          </div>
+      </div>
+  </header>
+  <!-- About -->
+  <section class="about-section text-center bg-black" id="about">
+      <div class="container px-4 px-lg-5">
+          <div class="row gx-4 gx-lg-5 justify-content-center">
+              <div class="col-lg-8">
+                  <h2 class="text-white mb-4">Zrozum Twoją Fotowoltaikę</h2>
+                  <p class="text-white-50">
+                      Dane na temat Twojej produkcji (udostępniane przez inwerter) i konsumpcji energii (udstępniane przez firmę energetyczną) 
+                      mogą odpowiedzieć na kilka ważnych pytań, o ile tylko zostaną odpowiednio połączone i przeanalizowane.
+                  </p>
+              </div>
+          </div>
+          <img class="img-fluid" src="static/img/crab-nebula-energy-crop.png" alt="<<NASA Satellites Find High-Energy Surprises in 'Constant' Crab Nebula>> by NASA Goddard Photo and Video is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/?ref=openverse. " />
+      </div>
+  </section>
+  <!-- goals-->
+  <section class="goals-section bg-black" id="goals">
+      <div class="container px-4 px-lg-5">
+          <!-- Featured Project Row-->
+          <div class="row gx-0 mb-4 mb-lg-5 align-items-center">
+              <div class="col-xl-7 col-lg-6"><img class="img-fluid mb-3 mb-lg-0" src="static/img/bulb-art.jpg" alt="<<Ecomensajes: Bombillos de Bajo Consumo // Energy Efficient Light Bulbs (12 de 52 y 1/2)>> by NeoGaboX is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/?ref=openverse. " /></div>
+              <div class="col-xl-5 col-lg-6">
+                  <div class="featured-text text-center text-lg-left">
+                      <h4 class="text-white">Autokonsumpcja</h4>
+                      <p class="text-white-50 mb-0">Ile enegii wyprodukowanej przez Twoją instalację konsumujesz bezpośrednio, zanim jeszcze trafi do wirtualnego magazynu energii?</p>
+                  </div>
+              </div>
+          </div>
+          <!-- Project One Row-->
+          <div class="row gx-0 mb-5 mb-lg-0 justify-content-center">
+              <div class="col-lg-6"><img class="img-fluid h-100" src="static/img/energy-saving-bulbs.jpg" alt="<<energy saving lightbulbs (1)>> by Paul Keller is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/?ref=openverse." /></div>
+              <div class="col-lg-6">
+                  <div class="bg-black text-center h-100 project">
+                      <div class="d-flex h-100">
+                          <div class="project-text w-100 my-auto text-center text-lg-left">
+                              <h4 class="text-white">Zyski</h4>
+                              <p class="mb-0 text-white-50">Ile tak na prawdę zyskujesz na dzięki produkcji energii przez Twoją instalację</p>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+          </div>
+          <!-- Project Two Row-->
+          <div class="row gx-0 justify-content-center">
+              <div class="col-lg-6"><img class="img-fluid" src="static/img/greener-energy.jpg" alt="<<Energy saving can be easy.>> by Musician, marketer, human is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/?ref=openverse. " /></div>
+              <div class="col-lg-6 order-lg-first">
+                  <div class="bg-black text-center h-100 project">
+                      <div class="d-flex h-100">
+                          <div class="project-text w-100 my-auto text-center text-lg-right">
+                              <h4 class="text-white">Wirtualny magazyn energii</h4>
+                              <p class="mb-0 text-white-50">Nie czekaj na rachunek z firmy energetycznej, na bieżąco monitoruj ile energii gromadzisz i zużywasz z Twojego wirtualnego managazynu energii</p>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+          </div>
+      </div>
+  </section>
+  <!-- Contact-->
+  <section class="contact-section bg-black" id="contact">
+      <div class="container px-4 px-lg-5">
+          <div class="row gx-4 gx-lg-5 d-flex justify-content-center">
+              {# 
+              <div class="col-md-4 mb-3 mb-md-0">
+                  <div class="card py-4 h-100">
+                      <div class="card-body text-center">
+                          <i class="fas fa-map-marked-alt text-primary mb-2"></i>
+                          <h4 class="text-uppercase m-0">Adres</h4>
+                          <hr class="my-4 mx-auto" />
+                          <div class="small text-black-50">Gdańsk</div>
+                      </div>
+                  </div>
+              </div>
+              #}
+              <div class="col-md-4 mb-3 mb-md-0">
+                  <div class="card py-4 h-100">
+                      <div class="card-body text-center">
+                          <i class="fas fa-envelope text-primary mb-2"></i>
+                          <h4 class="text-uppercase m-0">Email</h4>
+                          <hr class="my-4 mx-auto" />
+                          <div class="small text-black-50"><a href="mailto:{{ config.OPERATOR_CONTACT_EMAIL or config.MAIL_DEFAULT_SENDER }}">{{ config.OPERATOR_CONTACT_EMAIL or config.MAIL_DEFAULT_SENDER }}</a></div>
+                      </div>
+                  </div>
+              </div>
+              {# 
+              <div class="col-md-4 mb-3 mb-md-0">
+                  <div class="card py-4 h-100">
+                      <div class="card-body text-center">
+                          <i class="fas fa-mobile-alt text-primary mb-2"></i>
+                          <h4 class="text-uppercase m-0">Telefon</h4>
+                          <hr class="my-4 mx-auto" />
+                          <div class="small text-black-50">(500) 500-500</div>
+                      </div>
+                  </div>
+              </div>
+              #}
+          </div>
+          <div class="social d-flex justify-content-center">
+              <a class="mx-2" href="https://twitter.com/pv_haiku/"><i class="fab fa-twitter"></i></a>
+              {#
+              <a class="mx-2" href="#!"><i class="fab fa-facebook-f"></i></a>
+              <a class="mx-2" href="#!"><i class="fab fa-github"></i></a>
+              #}
+          </div>
+      </div>
+  </section>
+{% endblock %}
+
+{% block footer_scripts %}
+<!-- Core theme JS-->
+<script src="/static/script/index.js"></script>
+{% endblock %}

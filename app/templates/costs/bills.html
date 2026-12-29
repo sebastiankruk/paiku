@@ -1,0 +1,215 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# dashboard/index.html #}
+{% extends "_i/dash.html" %}
+{% block title %}Rozliczenia - Rachunki{% endblock %}
+{% block dash_body %}
+<div class="container-fluid px-4">
+    <h1 class="mt-4">Rachunki</h1>
+    <ol class="breadcrumb mb-4">
+      <li class="breadcrumb-item active"
+          data-bs-toggle="tooltip"
+          data-bs-placement="right" 
+          data-bs-html="true" 
+          data-bs-custom-class="paiku-update-tooltip"
+          data-bs-title="<ul>
+            {% if needs_bills %}<li class='text-warning'>Dla danych sprzed <strong>1 kwietnia 2022</strong> potrzebujemy informacje o rachunkach aby poprawnie oszacować energię w wirtualnym magazynie energii</li>{% endif %}
+            {% if bills_incorrect %}<li class='text-warning'>Daty wprowadzonych rachunków są niepoprawne</li>{% endif %}
+          </ul>">
+          Obecny i poprzednie rachunki 
+          {% if needs_bills or bills_incorrect %}
+          <em class="fas fa-exclamation-triangle text-warning"></em>
+          {% endif %}
+      </li>
+    </ol>
+    <!-- BEGIN -->
+    {% if bill %}
+    <div class="card mb-4">
+      <form method="POST" class="paiku-bill-form"> {# paiku-bill-form-estimates #}
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="bill_id" value="{{ bill.id }}" />
+        <div class="card-header">
+          <i class="fas fa-table me-1"></i>
+          Rachunek nr {{ bill.id }} za okres od <input class="date inline pb_refresh_onchange" maxlength="10" type="date" name="bill_period_start" value="{{ bill.period_start|paiku_format_date }}"/> 
+          do <input class="date inline pb_refresh_onchange" maxlength="10" type="date" name="bill_period_end" value="{{ bill.period_end|paiku_format_date }}"/>.
+          <button id="paiku-btn-update-bill-estimates" name="update-bill-estimates" class="visually-hidden btn btn-login btn-outline-dark btn-sm" type="submit">Aktualizuj pomiary</button>
+        </div>
+        <div class="card-body">
+
+          <div class="container text-center">
+            <div class="row mb-3">
+              <div class="col-md-auto">
+                Razem <input class="inline wi-3 text-right pb_refresh_onchange" maxlength="1" name="bill_periods_count" type="number" value="{{ bill.periods_count }}"/> okresów miesięcznych.
+                Strefa pomiarowa: <input class="inline wi-3 text-right" maxlength="1" name="bill_zone" value="{{ bill.zone }}"/>.
+              </div>
+            </div>
+            <div class="row">
+              <div class="col-md-auto">
+                <fieldset>
+                  <legend>Energia pobrana (kWh)</legend>
+
+                  <div class="form-floating mb-3">                    
+                    <label for="id_bill_positive_balance_sum" id="paiku_bill_positive_balance_sum" class="paiku-calc-value">{{ bill.positive_balance_sum }}</label>
+                    <input class="form-control pb_refresh_onchange" id="id_bill_positive_balance_sum" type="number" step="0.01" name="bill_positive_balance_sum" value="{{ bill.positive_balance_sum }}" />
+                    <label for="id_bill_positive_balance_sum">Ilość</label>
+                  </div>
+                  <div class="form-floating mb-3">
+                    <input class="form-control pb_refresh_onchange" id="id_bill_consumed_in_total" type="number" step="0.01" name="bill_consumed_in_total" value="{{ bill.consumed_in_total }}" />
+                    <label for="id_bill_consumed_in_total">Pobór z sieci</label>
+                  </div>
+                  <div class="form-floating mb-3">
+                    <input class="form-control pb_refresh_onchange" id="id_bill_consumed_from_energa" type="number" step="0.01" name="bill_consumed_from_energa" value="{{ bill.consumed_from_energa }}" />
+                    <label for="id_bill_consumed_from_energa">Saldo bieżące energii</label>
+                  </div>
+                  <div class="form-floating mb-3">
+                    <input class="form-control pb_refresh_onchange" id="id_bill_consumed_from_vstorage" type="number" step="0.01" name="bill_consumed_from_vstorage" value="{{ bill.consumed_from_vstorage }}" />
+                    <label for="id_bill_consumed_from_vstorage">Pobrane z magazynu</label>
+                  </div>
+                </fieldset>
+              </div>
+                
+              <div class="col-md-auto">
+                <fieldset>
+                  <legend>Energia wprowadzona do sieci (kWh)</legend>
+
+                  <div class="form-floating mb-3">
+                    <input class="form-control pb_refresh_onchange" id="id_bill_negative_balance_sum" type="number" step="0.01" name="bill_negative_balance_sum" value="{{ bill.negative_balance_sum }}" />
+                    <label for="id_bill_negative_balance_sum">Ilość</label>
+                  </div>
+                  <div class="form-floating mb-3">
+                    <input class="form-control pb_refresh_onchange" id="id_bill_sent_to_vstorage" type="number" step="0.01" name="bill_sent_to_vstorage" value="{{ bill.sent_to_vstorage }}" />
+                    <label for="id_bill_sent_to_vstorage">Skorygowane wprowadzenie do sieci</label>
+                  </div>
+                  <div class="form-floating mb-3">
+                    <input class="form-control pb_refresh_onchange" id="id_bill_stored_in_vstorage" type="number" step="0.01" name="bill_stored_in_vstorage" value="{{ bill.stored_in_vstorage }}" />
+                    <label for="id_bill_stored_in_vstorage">Razem w magazynie (kWh)</label>
+                  </div>
+                  <div class="form-floating mb-3">
+                    <input class="form-control pb_refresh_onchange" id="id_bill_active_energy_excise" type="number" step="0.01" name="bill_active_energy_excise" value="{{ bill.active_energy_excise }}" />
+                    <label for="id_bill_active_energy_excise">Energia czynna całodobowa akcyza (MWh)</label>
+                  </div>
+                </fieldset>
+              </div>
+              <div class="col-md-auto">
+                <fieldset>
+                  <legend>Kwoty z faktury (opcjonalne)</legend>
+                  <div class="form-floating mb-3">
+                    <input class="form-control" id="id_bill_amount_paid_net" type="number" step="0.01" name="bill_amount_paid_net" value="{{ bill.amount_paid_net if bill.amount_paid_net is not none else '' }}" />
+                    <label for="id_bill_amount_paid_net">Zapłacono netto</label>
+                  </div>
+                  <div class="form-floating mb-3">
+                    <input class="form-control" id="id_bill_amount_paid_gross" type="number" step="0.01" name="bill_amount_paid_gross" value="{{ bill.amount_paid_gross if bill.amount_paid_gross is not none else '' }}" />
+                    <label for="id_bill_amount_paid_gross">Zapłacono brutto</label>
+                  </div>
+                </fieldset>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 mb-0">
+            {% if bill.id %}
+            <button class="btn btn-outline-primary btn-login btn-block fw-bold" type="submit">Zaktualizuj</button>
+            <button class="btn btn-outline-danger btn-block fw-bold" type="submit" formaction="{{ url_for('costs.delete_bill', bill_id=bill.id) }}" formmethod="POST">Usuń</button>
+            {% else %}
+            <button class="btn btn-primary btn-login btn-block fw-bold" type="submit">Dodaj</button>
+            {% endif %}
+            <a class="btn btn-outline-secondary btn-block" href="{{ url_for('costs.bills') }}">Anuluj</a>
+          </div>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+    <!-- END -->
+    <!-- BEGIN bills -->
+    <div class="card mb-4">
+      <div class="card-header">
+          <i class="fas fa-table me-1"></i>
+          Taryfy do umowy na energię elektryczną
+      </div>
+      <div class="card-body">
+        <table id="datatablesSimple" class="table table-striped paiku-table">
+            <thead>
+                <tr>
+                  <th colspan="3">Okres</th>
+                  <th colspan="4" class="paiku-non-mobile">Energia pobrana (kWh)</th>
+                  <th colspan="2" class="paiku-non-mobile">Energia wprowadzona do sieci (kWh)</th>
+                  <th colspan="5" class="paiku-non-mobile"></th>
+                  <th colspan="1"></th>
+                </tr>
+                <tr>
+                    <th scope="col">od</th>
+                    <th scope="col">do</th>
+                    <th scope="col" class="paiku-non-mobile">miesiące</th>
+
+                    <th scope="col" class="paiku-non-mobile">ilość</th>
+                    <th scope="col" class="paiku-non-mobile">pobór z sieci</th>
+                    <th scope="col" class="paiku-non-mobile">saldo bieżące</th>
+                    <th scope="col" class="paiku-non-mobile">z magazynu</th>
+
+                    <th scope="col" class="paiku-non-mobile">ilość</th>
+                    <th scope="col" class="paiku-non-mobile">skorygowane</th>
+
+                    <th scope="col" class="paiku-non-mobile">Magazyn energii (kWh)</th>
+                    <th scope="col" class="paiku-non-mobile">Energia czynna całodobowa akcyza (MWh)</th>
+                    <th scope="col" class="paiku-non-mobile">Strefa pomiarowa</th>
+                    <th scope="col" class="paiku-non-mobile">Netto</th>
+                    <th scope="col" class="paiku-non-mobile">Brutto</th>
+
+                    <th scope="col"><i class="fas fa-pencil-square"></i></th>
+                </tr>
+            </thead>
+            <tbody>
+              {% for bill in bills %}
+                <tr>
+                  <td>{{ bill.period_start|paiku_format_date }}</td>
+                  <td>{{ bill.period_end|paiku_format_date }}</td>
+                  <td class="paiku-non-mobile">{{ bill.periods_count }}</td>
+
+                  <td class="paiku-non-mobile">{{ bill.positive_balance_sum|format_number(precision=4) }}</td>
+                  <td class="paiku-non-mobile">{{ bill.consumed_in_total }}</td>
+                  <td class="paiku-non-mobile">{{ bill.consumed_from_energa }}</td>
+                  <td class="paiku-non-mobile">{{ bill.consumed_from_vstorage }}</td>
+                  
+                  <td class="paiku-non-mobile">{{ bill.negative_balance_sum|format_number(precision=4) }}</td>
+                  <td class="paiku-non-mobile">{{ bill.sent_to_vstorage }}</td>
+
+                  <td class="paiku-non-mobile">{{ bill.stored_in_vstorage }}</td>
+                  <td class="paiku-non-mobile">{{ bill.active_energy_excise }}</td>
+                  <td class="paiku-non-mobile">{{ bill.zone }}</td>
+                  <td class="paiku-non-mobile">{{ bill.amount_paid_net | print_currency }}</td>
+                  <td class="paiku-non-mobile">{{ bill.amount_paid_gross | print_currency }}</td>
+
+                  <td><a href="{{url_for('costs.bill', bill_id=bill.id) }}"><i class="fas fa-pencil-square"></i></a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+        </table>
+        <div class="mt-4 mb-0">
+          <a class="btn btn-outline-primary btn-login btn-block fw-bold" href="{{ url_for('costs.bill') }}">Dodaj nowy rachunek</a>
+        </div>
+      </div>
+    </div>
+    <!-- END -->
+</div>
+{% endblock %}
+
+
+{% block footer_scripts %}
+<!-- Bills JS-->
+<script src="/static/script/bills.js?vb={{ vb }}"></script>
+
+{% endblock %}

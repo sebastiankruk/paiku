@@ -1,0 +1,3 @@
+Cmnd_Alias      PSQL = /usr/bin/psql,  /usr/local/bin/psql
+
+www-paiku    ALL=(postgres) PSQL

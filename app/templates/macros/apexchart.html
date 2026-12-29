@@ -1,0 +1,51 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{% macro apexchart(chart_name, chart_options, chart_series, chart_range_begin=None, chart_range_end=None) %}
+{% set _rb = chart_range_begin if chart_range_begin is not none else range_begin %}
+{% set _re = chart_range_end if chart_range_end is not none else range_end %}
+<div id="apex_chart_{{ chart_name }}" data-chart-name="{{ chart_name }}" data-range-begin="{{ _rb or '-' }}" data-range-end="{{ _re or '-' }}">
+</div>
+<script type="text/javascript">
+  (function () {
+    var options = JSON.parse({{ chart_options | apexcharts_options | tojson }});
+    var el = document.querySelector("#apex_chart_{{ chart_name }}");
+    var chart = new ApexCharts(el, options);
+    chart.render();
+
+    var url = {{ url_for('charts.' ~ chart_name, period_start=(_rb or '-'), period_end=(_re or '-')) | tojson }};
+    $.getJSON(url, function (response) {
+      var hasPoints = Array.isArray(response) && response.some(function (s) { return Array.isArray(s) && s.length > 0; });
+      if (!hasPoints) {
+        chart.updateOptions({ noData: { text: "Brak danych dla wybranego zakresu" } });
+        chart.updateSeries([]);
+        return;
+      }
+      chart.updateSeries([
+        {% for serie in chart_series %}
+        {
+          name: {{ serie | tojson }},
+          data: response[{{ loop.index0 }}] || []
+        },
+        {% endfor %}
+      ]);
+    }).fail(function () {
+      chart.updateOptions({ noData: { text: "Nie udało się pobrać danych wykresu" } });
+    });
+  })();
+</script>
+{% endmacro %}

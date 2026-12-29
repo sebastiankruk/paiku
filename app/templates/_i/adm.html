@@ -1,0 +1,100 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{% extends "_i/base.html" %}
+
+{% block head %}
+<link rel="stylesheet" type="text/css" href="/static/style/daterangepicker.css" />
+<link  rel="stylesheet" type="text/css" href="/static/style/index.css?vb={{ vb }}"/>
+<link  rel="stylesheet" type="text/css" href="/static/style/admin.css?vb={{ vb }}"/>
+{% endblock %}
+    
+{% block body_class %}sb-nav-fixed{% endblock %}
+
+{% block navigation %}
+{# ========= TOP MENU ======== #}
+<nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark" aria-label="top menu">
+    {# -- Navbar Brand -- #}
+    <a class="navbar-brand ps-3" href="/">&nbsp;</a>
+    {# -- Sidebar Toggle -- #}
+    <button class="btn btn-link btn-sm order-1 order-lg-0 me-4 me-lg-0" id="sidebarToggle" href="#!"><em class="fas fa-bars"></em></button>
+    {# -- Navbar Search -- #}
+    <div class="d-none d-md-inline-block form-inline ms-auto me-0 me-md-3 my-2 my-md-0">
+      <div class="input-group">
+      </div>
+    </div>
+    {#
+    <form class="d-none d-md-inline-block form-inline ms-auto me-0 me-md-3 my-2 my-md-0">
+        <div class="input-group">
+            <input class="form-control" type="text" placeholder="Search for..." aria-label="Szukaj..." aria-describedby="btnNavbarSearch" />
+            <button class="btn btn-primary" id="btnNavbarSearch" type="button"><em class="fas fa-search"></em></button>
+        </div>
+    </form>
+    #}
+    {# -- Navbar -- #}
+    <ul class="navbar-nav ms-auto ms-md-0 me-3 me-lg-4">
+        {% include '_i/user_menu.html' %}
+    </ul>
+  </nav>  
+{% endblock %}
+
+{% block body %}
+
+<div id="layoutSidenav">
+    {# ===== SIDE NAVIGATION ===== #}
+    <div id="layoutSidenav_nav">
+        <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion" aria-label="side navigation">
+            <div class="sb-sidenav-menu">
+                <div class="nav">
+                    <div class="sb-sidenav-menu-heading">Administracja</div>
+                    <a class="nav-link" href="{{url_for('admin.index') }}">
+                        <div class="sb-nav-link-icon"><i class="fa-solid fa-grip"></i></div>
+                        Klienci 
+                    </a>
+                    {% if tenant_id %}
+                    <a class="nav-link" href="{{url_for('admin.tenant', tenant_id=tenant_id) }}">
+                        <div class="sb-nav-link-icon"><i class="fa-solid fa-circle-info"></i></div>
+                        Informacja 
+                    </a>
+                    <a class="nav-link" href="{{url_for('admin.users', tenant_id=tenant_id) }}">
+                        <div class="sb-nav-link-icon"><i class="fa-solid fa-clipboard-user"></i></div>
+                        Konta użytkowników 
+                    </a>
+                    {% endif %}
+                </div>
+                {% include '_i/sidenav_dash.html' %}
+            </div>
+            <div class="sb-sidenav-footer">
+                <div class="small">Zalogowany jako:</div>
+                {{ current_user.login }}
+            </div>
+        </nav>
+    </div>
+    <div id="layoutSidenav_content">
+        {# ===== MAIN CONTENT ===== #}
+        <main>
+            {% block adm_body %}
+            {% endblock %}
+        </main>
+        {# ===== FOOTER ===== #}
+        {% include '_i/footer.html' %}
+
+        <script type="text/javascript" src="/static/script/admin.js?vb={{ vb }}" ></script>
+    </div>
+</div>
+
+{% endblock %}

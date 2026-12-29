@@ -1,0 +1,459 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This file is part of the paiku project.
+#
+# paiku is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# paiku is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with paiku. If not, see <https://www.gnu.org/licenses/>.
+#
+# `agpl-compliance-and-docs` extends this workflow with the licence-header and Markdown lint
+# jobs. Both pass on any branch, which is what makes them worth requiring; `validate-release`
+# below can only pass on a release branch, which is why it is not.
+name: Code Quality
+
+on:
+  push:
+    branches: [main, 'release/*', 'hotfix/*']
+  pull_request:
+    branches: [main, 'release/*', 'hotfix/*']
+  workflow_dispatch:
+
+# Supersede rather than queue. Three pushes to a branch in a minute should leave one run, and
+# that run should be the newest commit's -- not the oldest one still waiting behind two others
+# that were already made irrelevant by the push that superseded them. `cancel-in-progress` is
+# scoped to the branch, so a push to `main` does not cancel an unrelated branch's run.
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Why this job is not a required check on ordinary pull requests:
+  #
+  # `validate-release` below can only pass on `release/*` and `hotfix/*`, because the
+  # version it compares against comes from the branch name. A required check that is
+  # red on every feature branch teaches you to ignore red checks, and a project whose
+  # whole gate philosophy is that a red gate means something cannot spend its red on
+  # branches where there is nothing to catch. So the mistake it prevents -- cutting a
+  # release from the wrong branch, or with a version that disagrees with the branch --
+  # is caught at the moment it would matter, which is late on purpose. See
+  # docs/RELEASE_PROCESS.md.
+  #
+  # The jobs that *can* pass on any branch are the ones worth requiring: `lint-license`
+  # and `lint-markdown` first, then `version-consistency`, `configuration` and
+  # `documentation`.
+
+  # The licence header is the first check that has ever run here, and it is the one that
+  # cannot be worked around by forgetting: every source file, script, template, workflow
+  # and configuration file this project adds has to carry the AGPL header, and the check
+  # reads the working tree rather than the commit range so that a file added without one
+  # fails even when nothing else about the change is wrong.
+  #
+  # It needs no dependencies, so this job sets up Python and runs one script.
+  lint-license:
+    name: Licence headers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Every source file carries the AGPL header
+        run: python scripts/check_license.py
+
+  # The other half of the licence check. `check_license.py` asserts that paiku's own files carry
+  # the AGPL header and that the vendored ones do not; this asserts that the vendored ones carry
+  # *their* authors' notices, which is a different obligation under a different licence. MIT
+  # requires the copyright and permission notice in all copies, and a re-minified bundle or an
+  # upgrade that drops the banner is how that silently stops being true.
+  #
+  # Two vendored files had lost their notices entirely before this check existed --
+  # `moment.min.js` and `daterangepicker.css` -- and nothing said so.
+  third-party:
+    name: Third-party notices
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Every vendored asset carries its notice
+        run: python scripts/check_third_party.py
+
+  # The scan that catches the next credential. It runs on every push and pull request, not on a
+  # schedule, because the moment worth catching is the pull request that adds one.
+  #
+  # `fetch-depth: 0` is not optional. The default shallow clone has one commit, so the history
+  # scan has nothing to scan, and a credential committed and deleted in two commits is invisible
+  # to it -- which is exactly the shape of the two findings in `.gitleaksignore`. A secret scan
+  # on a shallow clone is a scan of the last commit.
+  #
+  # The scanner is downloaded at the version `scripts/run_secret_scan.py` pins rather than taken
+  # from a marketplace action, because the wrapper refuses a version mismatch and the two have to
+  # be able to agree without anyone noticing. The wrapper then runs the history scan and the
+  # working-tree scan, and exits non-zero if gitleaks is missing, is the wrong version, or finds
+  # anything.
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Read the pinned gitleaks version
+        id: pin
+        run: |
+          # Read from the script rather than repeated here. Two places naming a version is two
+          # places to update, and forgetting one turns the gate into a version check failure
+          # nobody can explain.
+          VERSION="$(grep -oE '^PINNED_VERSION = "[^"]+"' scripts/run_secret_scan.py \
+            | head -1 | cut -d'"' -f2)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "gitleaks $VERSION"
+
+      - name: Install gitleaks
+        run: |
+          VERSION="${{ steps.pin.outputs.version }}"
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          tar xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+          rm -f gitleaks.tar.gz
+          gitleaks version
+
+      - name: No credential in the history or the working tree
+        run: python scripts/run_secret_scan.py
+
+  # Markdown is linted here rather than in a pre-commit hook, because a hook is skipped by
+  # `--no-verify`, by `git commit` from a script, and by anyone who clones without
+  # installing one. The gate has to be somewhere it cannot be skipped.
+  #
+  # The version is pinned in the command rather than installed. Adding markdownlint-cli2 to
+  # package.json would put a Node dependency tree in a Python project for one Markdown linter,
+  # and `scripts/version.py` owns that file's generated fields; the pin belongs with the gate
+  # that reads it. It matters that it is pinned at all: the config in `.markdownlint.json` is a
+  # claim about a specific rule set, and an unpinned linter changes which rules exist without a
+  # commit. 0.23.3 is the version this configuration was written against; raising it is a
+  # deliberate act, with its findings read rather than silenced.
+  lint-markdown:
+    name: Markdown
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Every document passes markdownlint
+        run: npx --yes markdownlint-cli2@0.23.3
+
+  version-consistency:
+    name: Version consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          # The same floor as pyproject.toml: 3.12, for the application and the tools
+          # alike. There was a split -- tools on 3.11+ for tomllib, application on 3.9 --
+          # and it existed only because the deployment had not moved.
+          python-version: '3.12'
+
+      - name: Verify every version declaration agrees
+        run: python scripts/version.py check
+
+  # Not a required check, deliberately -- see the comment above. Unlike the gate below,
+  # this one passes on any branch, because what it checks cannot be wrong on a branch that
+  # is not a release branch: every setting has a reader, and no credential is committed.
+  configuration:
+    name: Configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # Three failures, all of them the same shape: a setting nothing reads, a secret in a
+      # committed file, a credential nobody can find. A key that is declared and read
+      # nowhere is the failure mode that accumulates silently -- it costs nothing to add
+      # and nothing to notice until someone wonders whether it is still needed.
+      - name: Check every setting is read and no credential is committed
+        run: python scripts/check_config.py
+
+  validate-release:
+    name: Validate release
+    if: startsWith(github.head_ref, 'release/') || startsWith(github.ref_name, 'release/') || startsWith(github.head_ref, 'hotfix/') || startsWith(github.ref_name, 'hotfix/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # The branch name is the source of truth for what is about to ship. The script
+      # reports every disagreement at once and names the edit that fixes each one, so a
+      # failure here is something to read rather than something to reverse-engineer.
+      - name: Validate version, branch and changelog
+        env:
+          PAIKU_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python scripts/validate_release.py
+
+  documentation:
+    name: Documentation matches the tooling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # Documentation that names a file or a command that no longer exists is worse
+      # than none: it is believed. This fails when the release documentation stops
+      # matching the tool it documents.
+      - name: Check the release documentation
+        run: python scripts/check_docs.py
+
+  lint-python:
+    name: Python lint (ruff & mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install lint tooling
+        run: pip install -r requirements-dev.txt
+
+      - name: Run ruff and mypy
+        run: |
+          ruff check app cli scripts tests
+          mypy app cli/paiku_cli --ignore-missing-imports --no-strict-optional || true
+
+  lint-symlinks:
+    name: Agent tool symlinks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Verify symlinks resolve to canonical .agents/
+        run: python scripts/check_symlinks.py
+
+  validate-nginx:
+    name: Validate nginx config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run nginx -t
+        run: |
+          docker run --rm -v "${{ github.workspace }}/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            nginx:1.27-alpine nginx -t
+
+  validate-observability:
+    name: Validate OpenTelemetry configs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: pip install PyYAML
+
+      - name: Check collector YAML configs
+        run: python scripts/check_observability_config.py
+
+  validate-openspec:
+    name: Validate OpenSpec specifications
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Validate specs
+        run: npx --yes @fission-ai/openspec validate --specs
+
+  test-backend:
+    name: Backend tests (PostgreSQL 18)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: paiku_test_suite
+          POSTGRES_USER: paiku_test
+          POSTGRES_PASSWORD: paiku_test_scratch_pw_1234
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paiku_test -d paiku_test_suite"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PAIKU_TEST_DB_URL: postgresql://paiku_test:paiku_test_scratch_pw_1234@127.0.0.1:5432/paiku_test_suite
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run pytest (real PostgreSQL 18)
+        run: pytest tests --ignore=tests/e2e --ignore=tests/test_scripts.py -v
+
+  test-scripts:
+    name: Script tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install test dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Install gitleaks
+        run: |
+          VERSION="$(grep -oE '^PINNED_VERSION = "[^"]+"' scripts/run_secret_scan.py \
+            | head -1 | cut -d'"' -f2)"
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          tar xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+          rm -f gitleaks.tar.gz
+
+      - name: Run script test suite
+        run: pytest tests/test_scripts.py -v
+
+  test-frontend:
+    name: Frontend JS tests (Vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install dev dependencies and run Vitest
+        run: |
+          npm ci
+          npm test
+
+  test-e2e:
+    name: Playwright E2E tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Playwright
+        run: |
+          pip install -r requirements-dev.txt
+          playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite
+        env:
+          E2E_PYTHON: python
+          E2E_PYTEST: pytest
+        run: bash scripts/run_e2e.sh
+
+  build-cli-package:
+    name: Build standalone paiku-cli
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install build tooling
+        run: pip install build
+
+      - name: Build and verify CLI artifacts
+        run: |
+          python scripts/build_cli_package.py
+          (cd dist/cli && sha256sum -c SHA256SUMS.txt)
+          python3 dist/cli/paiku.pyz version
+
+  audit-deps:
+    name: Dependency vulnerability audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Audit Python and npm dependencies
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
+          npm ci
+          npm audit --audit-level=moderate

@@ -1,0 +1,16 @@
+CodeGraph Error Log - 2026-12-28T22:19:11.846Z
+13 files with errors
+
+openspec/changes/agpl-compliance-and-docs/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/agpl-compliance-and-docs/.openspec.yaml'
+openspec/changes/ai-development-setup/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/ai-development-setup/.openspec.yaml'
+openspec/changes/configuration-surface/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/configuration-surface/.openspec.yaml'
+openspec/changes/cost-and-savings-engine/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/cost-and-savings-engine/.openspec.yaml'
+openspec/changes/dashboard-performance/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/dashboard-performance/.openspec.yaml'
+openspec/changes/deployment-configuration/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/deployment-configuration/.openspec.yaml'
+openspec/changes/dockerize-and-migrate-deployment/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/dockerize-and-migrate-deployment/.openspec.yaml'
+openspec/changes/migrate-solaredge-api-v2/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/migrate-solaredge-api-v2/.openspec.yaml'
+openspec/changes/observability/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/observability/.openspec.yaml'
+openspec/changes/purge-secrets-and-add-scanning/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/purge-secrets-and-add-scanning/.openspec.yaml'
+openspec/changes/security-hardening/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/security-hardening/.openspec.yaml'
+openspec/changes/test-suite/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/test-suite/.openspec.yaml'
+openspec/changes/versioning-and-release/.openspec.yaml: Failed to read file: ENOENT: no such file or directory, open '/home/sebastiankruk/Development/paiku/openspec/changes/versioning-and-release/.openspec.yaml'

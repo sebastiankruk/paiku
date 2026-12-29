@@ -1,0 +1,47 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<div class="nav">
+  <div class="sb-sidenav-menu-heading">Analiza</div>
+  <a class="nav-link" href="{{url_for('dashboard.index') }}">
+      <div class="sb-nav-link-icon"><em class="fa-solid fa-gauge"></em></div>
+      Podsumowanie 
+  </a>
+  <a class="nav-link" href="{{url_for('dashboard.storage') }}">
+      <div class="sb-nav-link-icon"><em class="fa-solid fa-battery-half"></em></div>
+      Wirtualny magazyn
+  </a>
+  <a class="nav-link" href="{{url_for('dashboard.usage') }}">
+      <div class="sb-nav-link-icon"><em class="fas fa-history"></em></div>
+      Porównanie
+  </a>
+  <a class="nav-link" href="{{url_for('dashboard.gain') }}">
+      <div class="sb-nav-link-icon"><em class="fa-solid fa-sack-dollar"></em></div>
+      Zyski
+  </a>
+</div>
+<div class="nav">
+  <div class="sb-sidenav-menu-heading">Rozliczenia</div>
+  <a class="nav-link" href="{{url_for('costs.bills') }}">
+      <div class="sb-nav-link-icon"><em class="fas fa-file-invoice-dollar"></em></div>
+      Rachunki
+  </a>
+  <a class="nav-link" href="{{url_for('costs.tariffs') }}">
+      <div class="sb-nav-link-icon"><em class="fas fa-file-contract"></em></div>
+      Taryfy
+  </a>
+</div>

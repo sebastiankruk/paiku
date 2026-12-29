@@ -1,0 +1,94 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# dashboard/compare.html #}
+{% extends "_i/dash.html" %}
+{% block title %}Analiza prosumencka - Porównanie z wybranymi okresami{% endblock %}
+{% block dash_body %}
+<div class="container-fluid px-4">
+  <h1 class="mt-4">Produkcja i konsumpcja</h1>
+
+  <div class="card mb-4">
+    <div class="card-header">
+      <i class="fas fa-chart-area me-1"></i>
+      Porównanie wybranego okresu z okresem poprzednim i okresem rok wcześniej
+    </div>
+    <div class="table-responsive paiku-table">
+      <table class="table table-bordered">
+        <caption></caption>
+        <thead class="table-dark">
+          <tr>
+            <th scope="col"></th>
+            {% for stats in tenant_stats_comparison %}
+            <th scope="col">{{ stats.range_begin | paiku_format_date }} - {{ stats.range_end | paiku_format_date }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody class="table-group-divider">
+          <tr>
+            <th scope="row">Energa wyprodukowana</th>
+            {% for stats in tenant_stats_comparison %}
+            <td scope="col" class="paiku-measure pm-mg psi-{{ loop.index0 }} {% for psd in current_stats_diff %}psdiff-{{ loop.index0 }}-{{ psd.pv_produced }} {% endfor %}">{{ stats.pv_produced | print_kWh | safe }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th scope="row">Wprowadzona do magazynu</th>
+            {% for stats in tenant_stats_comparison %}
+            <td scope="col" class="paiku-measure pm-mg psi-{{ loop.index0 }} {% for psd in current_stats_diff %}psdiff-{{ loop.index0 }}-{{ psd.en_stored }} {% endfor %}">{{ stats.en_stored | print_kWh | safe }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th scope="row">Autokonsumpcja</th>
+            {% for stats in tenant_stats_comparison %}
+            <td scope="col" class="paiku-measure pm-mg psi-{{ loop.index0 }} {% for psd in current_stats_diff %}psdiff-{{ loop.index0 }}-{{ psd.self_consumed }} {% endfor %}">{{ stats.self_consumed | print_kWh | safe }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th scope="row">Pobrana z elektrowni</th>
+            {% for stats in tenant_stats_comparison %}
+            <td scope="col" class="paiku-measure pm-lg psi-{{ loop.index0 }} {% for psd in current_stats_diff %}psdiff-{{ loop.index0 }}-{{ psd.consumed_from_energa }} {% endfor %}">{{ stats.consumed_from_energa | print_kWh | safe }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th scope="row">Pobrana całkowita</th>
+            {% for stats in tenant_stats_comparison %}
+            <td scope="col" class="paiku-measure pm-lg psi-{{ loop.index0 }} {% for psd in current_stats_diff %}psdiff-{{ loop.index0 }}-{{ psd.en_received }} {% endfor %}">{{ stats.en_received | print_kWh | safe }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            <th scope="row">Skonsumowana</th>
+            {% for stats in tenant_stats_comparison %}
+            <td scope="col" class="paiku-measure pm-lg psi-{{ loop.index0 }} {% for psd in current_stats_diff %}psdiff-{{ loop.index0 }}-{{ psd.consumed }} {% endfor %}">{{ stats.consumed | print_kWh | safe }}</td>
+            {% endfor %}
+          </tr>
+        <tfoot>
+          <tr>
+            <th scope="row">W magazynie energii</th>
+            {% for stats in tenant_stats_comparison %}
+            <td scope="col" class="paiku-measure pm-mg psi-{{ loop.index0 }} {% for psd in current_stats_diff %}psdiff-{{ loop.index0 }}-{{ psd.virt_storage }} {% endfor %}">{{ stats.virt_storage | print_kWh | safe }}</td>
+            {% endfor %}
+          </tr>
+        </tfoot>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+
+
+</div>
+{% endblock %}

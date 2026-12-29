@@ -1,0 +1,49 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{# dashboard/index.html #}
+{% extends "_i/dash.html" %}
+{% block title %}Panel Paiku{% endblock %}
+{% block dash_body %}
+<div class="container-fluid px-4">
+    <h1 class="mt-4">Podsumowanie</h1>
+    <ol class="breadcrumb mb-4">
+        {{ freshness_status_tooltip('Produkcja i zużycie energii', data_updates, needs_bills, bills_incorrect) }}
+    </ol>
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="fas fa-battery-three-quarters me-1"></i>
+            Przepływ energii
+        </div>
+        <div class="card-body paiku-screen-card">
+            {% include '_i/energy-flow.svg' %}
+        </div>
+        <div class="card-body paiku-mobile-card">
+            {% include '_i/energy-flow-vertical.svg' %}
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="fas fa-chart-area me-1"></i>
+            Historia przepływu energii
+        </div>
+        {{ apexchart('produced_consumed', chart_options, chart_series_names, range_begin, range_end) }}
+    </div>
+
+</div>
+{% endblock %}
+

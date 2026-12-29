@@ -1,0 +1,100 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This file is part of the paiku project.
+#
+# paiku is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# paiku is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with paiku. If not, see <https://www.gnu.org/licenses/>.
+#
+# What is being asked for, and why it would be useful. The second field is the one that
+# gets skipped: a request with no use case behind it is a preference, and saying "this would
+# save me an hour every week" is what makes it a case.
+name: Feature request
+description: Something paiku could do that it does not
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        paiku is self-hosted software for one household's photovoltaic installation. Most
+        useful requests come from someone who hit the same limit someone else has hit, so
+        describing the limit is more useful than describing the feature.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: >-
+        The situation, not the solution. "My export figures and my energy bill disagree by
+        about 60 kWh a month and I cannot tell which is wrong" is a problem. "Add a
+        tolerance setting" is a solution, and it forecloses better answers.
+      placeholder: >-
+        My battery is not measured separately, so I cannot tell whether the 3 kWh I export
+        at midday came from the panels or from stored energy.
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: What do you do now?
+      description: >-
+        The workaround you found, or the manual step you take. This is usually where the
+        answer turns out to be a small improvement rather than a new feature.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of paiku does this touch?
+      options:
+        - Ingest — reading from SolarEdge or Energa
+        - Dashboard — charts, figures, latency
+        - Costs and savings — tariffs, bills, what the energy cost
+        - Configuration — paiku.toml, .env
+        - Deployment — install, proxy, containers, cron
+        - Documentation — something here that is wrong or missing
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+      description: >-
+        Optional, and genuinely optional — a problem described well is enough. An idea that
+        does not fit paiku's scope will be said so, and the reason is usually that it would
+        mean depending on a supplier with no API.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+      description: >-
+        Including "I think this is out of scope". A note saying why a request is out of
+        scope is as useful as one asking for it, and is the record of why it was declined.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I read SECURITY.md and this is not a vulnerability or a bug report.
+          required: true
+        - label: This request contains no credentials or personal energy data.
+          required: true

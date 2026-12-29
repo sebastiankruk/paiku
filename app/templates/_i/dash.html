@@ -1,0 +1,101 @@
+<!--
+ Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published
+ by the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+
+{% extends "_i/base.html" %}
+{% from "macros/freshnessStatusTooltip.html" import freshness_status_tooltip with context %}
+{% from "macros/apexchart.html" import apexchart with context %}
+
+{% block head %}
+<link rel="stylesheet" type="text/css" href="/static/style/daterangepicker.css" />
+<link  rel="stylesheet" type="text/css" href="/static/style/index.css?vb={{ vb }}"/>
+<script type="text/javascript" src="/static/script/moment.min.js"></script>
+<script type="text/javascript" src="/static/script/daterangepicker.js"></script>
+<script type="text/javascript" src="/static/script/apexcharts.js"></script>
+<script type="text/javascript" src="/static/script/paiku-datepicker.js?vb={{ vb }}"></script>
+{% endblock %}
+    
+{% block body_class %}sb-nav-fixed{% endblock %}
+
+{% block navigation %}
+{# ========= TOP MENU ======== #}
+<nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark" aria-label="top menu">
+    {# -- Navbar Brand -- #}
+    <a class="navbar-brand ps-3" href="/">&nbsp;</a>
+    {# -- Sidebar Toggle -- #}
+    <button class="btn btn-link btn-sm order-1 order-lg-0 me-4 me-lg-0" id="sidebarToggle" href="#!"><em class="fas fa-bars"></em></button>
+    {# -- Navbar Search -- #}
+    <div class="d-none d-md-inline-block form-inline ms-auto me-0 me-md-3 my-2 my-md-0">
+      <div class="input-group">
+      </div>
+    </div>
+    {#
+    <form class="d-none d-md-inline-block form-inline ms-auto me-0 me-md-3 my-2 my-md-0">
+        <div class="input-group">
+            <input class="form-control" type="text" placeholder="Search for..." aria-label="Szukaj..." aria-describedby="btnNavbarSearch" />
+            <button class="btn btn-primary" id="btnNavbarSearch" type="button"><em class="fas fa-search"></em></button>
+        </div>
+    </form>
+    #}
+    {# -- Navbar -- #}
+    <ul class="navbar-nav ms-auto ms-md-0 me-3 me-lg-4">
+        {# -- Date picker -- #}
+        <li id="paiku-datepicker">
+            <i class="fa fa-calendar"></i>&nbsp;
+            <span></span> <i class="fa fa-caret-down"></i>
+        </li>
+        {% include '_i/user_menu.html' %}
+    </ul>
+  </nav>  
+{% endblock %}
+
+{% block body %}
+
+<div id="layoutSidenav">
+    {# ===== SIDE NAVIGATION ===== #}
+    <div id="layoutSidenav_nav">
+        <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion" aria-label="side navigation">
+            <div class="sb-sidenav-menu">
+                {% include '_i/sidenav_dash.html' %}
+            </div>
+            <div class="sb-sidenav-footer">
+                <div class="small">Zalogowany jako:</div>
+                {{ current_user.login }}
+            </div>
+        </nav>
+    </div>
+    <div id="layoutSidenav_content">
+        {# ===== MAIN CONTENT ===== #}
+        <main>
+            {% block dash_body %}
+            {% endblock %}
+        </main>
+        {# ===== FOOTER ===== #}
+        {% include '_i/footer.html' %}
+    </div>
+</div>
+
+<script type="text/javascript">
+    $(PaikuDatepicker('paiku-datepicker', 
+                      "{{ range_label }}",
+                      "{{ range_begin }}",
+                      "{{ range_end }}",
+                      "{{ last_full_day }}"
+                      ));
+</script>
+
+
+{% endblock %}

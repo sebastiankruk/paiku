@@ -1,0 +1,60 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+#
+# Ephemeral stack for Playwright E2E tests (isolated DB, non-colliding ports 8086/5436).
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: paiku_e2e_test
+      POSTGRES_USER: paiku_test
+      POSTGRES_PASSWORD: ${E2E_DB_PASSWORD:-paiku_e2e_secret_123456}
+    ports:
+      - "127.0.0.1:${E2E_POSTGRES_PORT:-5437}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paiku_test -d paiku_e2e_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PAIKU_SECRET_KEY: ${E2E_SECRET_KEY:-e2e_test_secret_key_for_local_playwright_only_123}
+      PAIKU_SECURITY_PASSWORD_SALT: ${E2E_SALT:-e2e_test_salt_for_local_playwright_only_123}
+      PAIKU_POSTGRES_PASSWORD: ${E2E_DB_PASSWORD:-paiku_e2e_secret_123456}
+      PAIKU_DB_URL: postgresql://paiku_test:${E2E_DB_PASSWORD:-paiku_e2e_secret_123456}@postgres:5432/paiku_e2e_test
+      PAIKU_RUN_MIGRATIONS: "1"
+      PUBLIC_URL: "http://127.0.0.1:${E2E_WEB_PORT:-8086}/"
+      SESSION_COOKIE_SECURE: "false"
+      TRUSTED_PROXY_HOPS: "0"
+      RATELIMIT_ENABLED: "false"
+      OTEL_TRACES_EXPORTER: "none"
+      PAIKU_DEMO_EMAIL: "demo@example.com"
+      PAIKU_DEMO_LOGIN: "demo_paiku"
+      PAIKU_DEMO_PASSWORD: ${E2E_DEMO_PASSWORD:-DemoPass123!}
+    ports:
+      - "127.0.0.1:${E2E_WEB_PORT:-8086}:5000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5000/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 15

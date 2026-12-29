@@ -1,0 +1,8 @@
+# Antigravity IDE — Paiku Project Rules
+
+- **Core Rules**: Read `AGENTS.md` and `.agents/rules/paiku-standards.md`.
+- **Project Context**: Check `.context/notes/plan/` when present before designing feature or milestone changes.
+- **Agent Definitions**: Canonical rules, skills, and workflows live in `.agents/`; `.agent` is a relative symlink to `.agents`.
+- **Virtual Environment**: Execute Python tooling from `.venv/bin/`.
+- **Knowledge Tools**: Prefer `scripts/codegraph.sh` for symbol navigation and `--wing paiku` for MemPalace queries. Post-session sync runs only `make knowledge-sync`.
+- **Quality Gates**: Verify `make lint-all`, `make secret-scan`, and relevant `make test*` targets before committing.
