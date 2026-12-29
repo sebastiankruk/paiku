@@ -14,6 +14,26 @@ reconstruct them: writing a summary from commit subjects would be guesswork abou
 intent, and a changelog that guesses is worse than an absent one. `0.10.0` is the
 first release cut under the process this entry establishes.
 
+## [0.19.1] - 2026-12-29
+
+### Fixed
+
+- **`paiku.pyz` template staging on `install`:** switched `stage_templates()` in
+  `cli/paiku_cli/env_ops.py` from `Path.is_dir()`/`shutil.copy2()` to `importlib.resources.files()`
+  so running the standalone `.pyz` zipapp properly extracts `docker-compose.prebuilt.yml`,
+  `docker-compose.monitoring.yml`, `docker-compose.yml`, `paiku.toml`, `.env.example`,
+  `deploy/nginx.conf`, and `deploy/otel-collector-local.yaml` without overwriting `.env`. Added an
+  end-to-end zipapp regression test in `tests/test_cli_package.py`.
+- **GHCR release publishing:** updated `.github/workflows/release.yml` to use
+  `docker/login-action@v4.5.2`, `docker/setup-buildx-action@v4`, and
+  `docker/build-push-action@v7` with the `org.opencontainers.image.source` label.
+
+### Changed
+
+- **Source-free install docs:** updated `docs/INSTALL.md` and `README.md` to lead with downloading
+  `paiku.pyz` and `SHA256SUMS.txt` directly from GitHub Releases (`/releases/latest/download/`),
+  plus the `flask data verify_secrets` migration check.
+
 ## [0.19.0] - 2026-12-28
 
 Consolidated open-source maturity release delivering all planned milestones from `0.12.0` through
