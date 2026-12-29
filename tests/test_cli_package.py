@@ -14,6 +14,9 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 """Unit tests for the standalone stdlib-only paiku_cli package."""
 import stat
+import subprocess
+import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from paiku_cli import __version__
@@ -73,3 +76,30 @@ def test_compose_ops_builds_command(tmp_path):
   called_cmd = mock_run.call_args.args[0]
   assert 'compose' in called_cmd
   assert 'ps' in called_cmd
+
+
+def test_pyz_install_stages_bundled_templates(tmp_path):
+  """Running the built paiku.pyz zipapp must extract bundled templates without overwriting .env."""
+  repo_root = Path(__file__).resolve().parent.parent
+  out_dir = tmp_path / 'cli_out'
+  target_dir = tmp_path / 'instance'
+  subprocess.run(
+    [sys.executable, str(repo_root / 'scripts' / 'build_cli_package.py'), '--out-dir', str(out_dir)],
+    check=True,
+  )
+  pyz = out_dir / 'paiku.pyz'
+  res = subprocess.run(
+    [sys.executable, str(pyz), 'install', '--dir', str(target_dir), '--non-interactive'],
+    capture_output=True, text=True, check=False,
+  )
+  assert res.returncode == 0, res.stderr
+  for rel in (
+    '.env',
+    'docker-compose.prebuilt.yml',
+    'docker-compose.monitoring.yml',
+    'docker-compose.yml',
+    'paiku.toml',
+    'deploy/nginx.conf',
+    'deploy/otel-collector-local.yaml',
+  ):
+    assert (target_dir / rel).is_file(), f'missing staged template: {rel}'

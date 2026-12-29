@@ -16,10 +16,10 @@
 from __future__ import annotations
 
 import base64
+import importlib.resources
 import os
 import re
 import secrets
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -159,17 +159,20 @@ def configure_env(
   return data
 
 
+def _copy_traversable(src_root, dst_root: Path) -> None:
+  for entry in src_root.iterdir():
+    target = dst_root / entry.name
+    if entry.is_dir():
+      _copy_traversable(entry, target)
+    elif entry.is_file() and not target.exists():
+      dst_root.mkdir(parents=True, exist_ok=True)
+      target.write_bytes(entry.read_bytes())
+
+
 def stage_templates(target_dir: Path) -> None:
-  """Copy bundled deployment templates into target_dir if absent."""
-  tpl_root = Path(__file__).resolve().parent / '_templates'
+  """Copy bundled deployment templates into target_dir if absent (works inside .pyz zipapps)."""
+  tpl_root = importlib.resources.files('paiku_cli').joinpath('_templates')
   if not tpl_root.is_dir():
     return
   target_dir.mkdir(parents=True, exist_ok=True)
-  for src in tpl_root.rglob('*'):
-    if src.is_dir():
-      continue
-    rel = src.relative_to(tpl_root)
-    dst = target_dir / rel
-    if not dst.exists():
-      dst.parent.mkdir(parents=True, exist_ok=True)
-      shutil.copy2(src, dst)
+  _copy_traversable(tpl_root, target_dir)
