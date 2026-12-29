@@ -1,6 +1,6 @@
 # Deploying paiku
 
-`docs/INSTALL.md` covers initial setup. This document covers running paiku in production behind a
+[INSTALL](INSTALL.md) covers initial setup. This document covers running paiku in production behind a
 reverse proxy with observability and scheduled ingestion.
 
 ## Container Topology
