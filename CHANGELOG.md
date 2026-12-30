@@ -18,6 +18,11 @@ first release cut under the process this entry establishes.
 
 ### Added
 
+- **OTLP/HTTP log export to OpenObserve:** wired `LoggerProvider`, `BatchLogRecordProcessor`,
+  `OTLPLogExporter` (`/v1/logs`), and a filtered root `LoggingHandler` in `app/observability.py`
+  (with exporter recursion guard, `level`/`logger` attributes, trace correlation, optional
+  `OTEL_LOGS_EXPORTER=none` override, and OTel 1.46+ public API with legacy fallback) so web and
+  worker logs flow into OpenObserve alongside traces.
 - **SRE & DevOps incident-analysis skill (`paiku-sre-expert`):** added canonical skill
   `.agents/skills/paiku-sre-expert/SKILL.md` (exposed across all symlinked agent tool
   directories) covering OpenObserve/OpenTelemetry triage, Docker Compose & nginx health,
@@ -35,6 +40,21 @@ first release cut under the process this entry establishes.
 
 ### Fixed
 
+- **SolarEdge V2 12-hour `QUARTER_HOUR` chunking & call accounting:** replaced
+  `MAX_QUARTER_HOUR_DAYS = 6` in `app/ingest/solaredge.py` with `MAX_QUARTER_HOUR_WINDOW = 12h`,
+  slicing timezone-aware local days (including 23h/24h/25h DST days) into contiguous `<= 12h` UTC
+  chunks, deduplicating and sorting samples, surfacing sanitized/redacted `4xx` JSON
+  `detail`/`title`, counting OAuth token refreshes against `calls_today`, and pacing
+  `SOLAREDGE_MAX_CALLS_PER_SYNC` in `app/sync.py` by actual HTTP calls performed.
+- **Sync scheduling failure backoff & daily retry cap:** updated
+  `app/resources/sql/schedule_new_syncs.sql` to enforce a 60-minute cooldown after failed syncs and
+  a cap of 4 automatic failures per tenant per day while keeping `cte_last_good_sync` scoped to
+  successful runs and leaving manual `schedule_new_sync_for_tenant.sql` retries immediate.
+- **Worker healthcheck without `pgrep`:** replaced `pgrep -f app.worker` in `docker-compose.yml`
+  and `docker-compose.prebuilt.yml` with a stdlib Python `/proc` cmdline check that works in
+  `python:3.12-slim` without `procps` and excludes its own PID.
+- **Clean SQLAlchemy OTel instrumentation:** added `greenlet>=3.1.0` to `requirements.txt` so
+  `SQLAlchemyInstrumentor` initializes without missing-dependency warnings.
 - **`Makefile` Python 3.12 fallback:** updated `PYTHON` resolution in `Makefile` to prefer
   `python3.12` before falling back to system `python3` when `.venv` is absent, avoiding
   `ModuleNotFoundError: No module named 'tomllib'` on hosts where `python3` is Python 3.10.

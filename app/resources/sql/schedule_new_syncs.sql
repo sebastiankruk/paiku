@@ -29,17 +29,28 @@ WITH cte_syncable AS (
 	  )
 )
 , cte_recent_syncs AS (
-	SELECT 
+	SELECT
 		s.tenant_id,
-		MAX(finished_at) AS finished_at
+		MAX(s.finished_at) FILTER (
+			WHERE s.finished_at::date = CURRENT_TIMESTAMP::date
+			  AND s.errors IS NULL
+		) AS finished_at
 	FROM task.sync s
 	INNER JOIN tenant.profile p ON p.id = s.tenant_id AND NOT p.is_demo
-	WHERE s.finished_at IS NULL 
-	   OR ( 
-	   	 s.finished_at::date = CURRENT_TIMESTAMP::date AND 
-	     errors IS NULL
+	WHERE s.finished_at IS NULL
+	   OR s.finished_at::date = CURRENT_TIMESTAMP::date
+	   OR (
+	   	 s.errors IS NOT NULL
+	   	 AND s.finished_at > CURRENT_TIMESTAMP - INTERVAL '60 minutes'
 	   )
-	GROUP BY 1
+	GROUP BY s.tenant_id
+	HAVING COALESCE(BOOL_OR(s.finished_at IS NULL), FALSE)
+	    OR COALESCE(BOOL_OR(s.finished_at::date = CURRENT_TIMESTAMP::date AND s.errors IS NULL), FALSE)
+	    OR COALESCE(BOOL_OR(s.errors IS NOT NULL AND s.finished_at > CURRENT_TIMESTAMP - INTERVAL '60 minutes'), FALSE)
+	    OR COUNT(*) FILTER (
+	    	WHERE s.finished_at::date = CURRENT_TIMESTAMP::date
+	    	  AND s.errors IS NOT NULL
+	    ) >= 4
 )
 , cte_last_good_sync AS (
 	SELECT MAX(finished_at) AS last_finished_at 

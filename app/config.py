@@ -354,6 +354,7 @@ class Config:
   # -- [observability] -----------------------------------------------------
   OTEL_SERVICE_NAME: str
   OTEL_TRACES_EXPORTER: str
+  OTEL_LOGS_EXPORTER: str
   OTEL_EXPORTER_OTLP_ENDPOINT: str
   OTEL_LOG_FORMAT: str
 
@@ -608,6 +609,9 @@ def build(config_path: Path = CONFIG_FILE, env_path: Path = ENV_FILE, environ=No
   resolved["OPENOBSERVE_ROOT_USER"] = take("OPENOBSERVE_ROOT_USER") or ""
   resolved["OPENOBSERVE_ROOT_PASSWORD"] = take("OPENOBSERVE_ROOT_PASSWORD") or ""
   resolved["OPENOBSERVE_BASIC_AUTH"] = take("OPENOBSERVE_BASIC_AUTH") or ""
+  # Optional log-exporter override (defaults to OTEL_TRACES_EXPORTER when unset so
+  # existing deployments do not need to add a new required key to paiku.toml).
+  resolved["OTEL_LOGS_EXPORTER"] = take("OTEL_LOGS_EXPORTER") or ""
 
   # The demonstration tenant's credentials, for the same reason and with the same caveat
   # as the mail pair: optional, defaulting to the values app/demo.py used to hold as
