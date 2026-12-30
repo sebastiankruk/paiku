@@ -14,13 +14,30 @@ reconstruct them: writing a summary from commit subjects would be guesswork abou
 intent, and a changelog that guesses is worse than an absent one. `0.10.0` is the
 first release cut under the process this entry establishes.
 
-## [0.19.2] - UNRELEASED
+## [0.19.2] - 2026-12-30
 
 ### Added
 
+- **SRE & DevOps incident-analysis skill (`paiku-sre-expert`):** added canonical skill
+  `.agents/skills/paiku-sre-expert/SKILL.md` (exposed across all symlinked agent tool
+  directories) covering OpenObserve/OpenTelemetry triage, Docker Compose & nginx health,
+  deployment contract & `flask data verify_secrets` checks, PostgreSQL 18 diagnostics, and
+  background worker/SolarEdge V2/Energa ingest troubleshooting.
+- **Read-only OpenObserve diagnostic CLI:** added stdlib-only
+  `.agents/skills/paiku-sre-expert/scripts/query_openobserve.py` (`health`, `streams`, `search`,
+  `errors`, `trace`) with read-only `SELECT` enforcement and secret-safe `.env` loading, plus
+  unit tests in `tests/test_sre_openobserve.py`.
+
 ### Changed
 
+- **SRE workflow & persona index:** bound `.agents/workflows/sre-expert.md` to
+  `paiku-sre-expert` and registered `SRE & DevOps` in `.gemini/gems/index.md`.
+
 ### Fixed
+
+- **`Makefile` Python 3.12 fallback:** updated `PYTHON` resolution in `Makefile` to prefer
+  `python3.12` before falling back to system `python3` when `.venv` is absent, avoiding
+  `ModuleNotFoundError: No module named 'tomllib'` on hosts where `python3` is Python 3.10.
 
 ## [0.19.1] - 2026-12-29
 
