@@ -18,6 +18,38 @@ import logging
 from datetime import UTC, datetime
 
 _INITIALIZED = False
+_LOG_HANDLER: logging.Handler | None = None
+_EXPORTER_LOGGER_PREFIXES = ('opentelemetry', 'urllib3')
+
+
+class _OtelLogFilter(logging.Filter):
+  """Prevent OTLP exporter recursion and expose level/logger fields for OpenObserve queries."""
+
+  def filter(self, record: logging.LogRecord) -> bool:
+    name = record.name or ''
+    if any(name == p or name.startswith(f'{p}.') for p in _EXPORTER_LOGGER_PREFIXES):
+      return False
+    if not hasattr(record, 'level'):
+      record.level = record.levelname
+    if not hasattr(record, 'logger'):
+      record.logger = record.name
+    return True
+
+
+def _import_otel_logging():
+  """Import OTel log APIs using the non-deprecated 1.46+ paths with 1.29–1.45 fallback."""
+  try:
+    from opentelemetry import logs as otel_logs
+    from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
+    from opentelemetry.instrumentation.logging.handler import LoggingHandler
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
+  except ImportError:
+    from opentelemetry import _logs as otel_logs
+    from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+    from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+  return otel_logs, LoggerProvider, BatchLogRecordProcessor, OTLPLogExporter, LoggingHandler
 
 
 class JsonLogFormatter(logging.Formatter):
@@ -47,7 +79,7 @@ def configure_observability(app) -> bool:
   Returns:
       bool: True if OTLP exporting was initialized, False when running in no-op mode.
   """
-  global _INITIALIZED
+  global _INITIALIZED, _LOG_HANDLER
 
   log_format = str(app.config.get('OTEL_LOG_FORMAT', 'text')).lower()
   if log_format == 'json':
@@ -81,9 +113,28 @@ def configure_observability(app) -> bool:
   provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=f'{endpoint}/v1/traces')))
   trace.set_tracer_provider(provider)
 
+  logs_exporter = str(app.config.get('OTEL_LOGS_EXPORTER') or exporter).strip().lower()
+  if logs_exporter not in ('', 'none', 'disabled'):
+    otel_logs, LoggerProvider, BatchLogRecordProcessor, OTLPLogExporter, LoggingHandler = (
+      _import_otel_logging()
+    )
+    log_provider = LoggerProvider(resource=resource)
+    log_provider.add_log_record_processor(
+      BatchLogRecordProcessor(OTLPLogExporter(endpoint=f'{endpoint}/v1/logs'))
+    )
+    otel_logs.set_logger_provider(log_provider)
+    log_handler = LoggingHandler(level=logging.INFO, logger_provider=log_provider)
+    log_handler.addFilter(_OtelLogFilter())
+    logging.getLogger().addHandler(log_handler)
+    _LOG_HANDLER = log_handler
+
   FlaskInstrumentor().instrument_app(app, excluded_urls='/healthz,/static/.*')
   RequestsInstrumentor().instrument()
-  LoggingInstrumentor().instrument(set_logging_format=False)
+  LoggingInstrumentor().instrument(
+    set_logging_format=False,
+    inject_trace_context=True,
+    enable_log_auto_instrumentation=False,
+  )
   from app.models import DB
   try:
     with app.app_context():

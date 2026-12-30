@@ -25,9 +25,11 @@ Supports two authentication modes:
 - ``fleet`` (optional, also accepts ``api_key`` alias): Per-tenant Fleet Access API key
   sent in the ``X-API-Key`` header.
 """
+import re
 import time
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -38,7 +40,78 @@ REFRESH_MARGIN = timedelta(seconds=60)
 TIMEOUT = 30
 MAX_ATTEMPTS = 3
 DEFAULT_DAILY_CALL_CAP = 300
-MAX_QUARTER_HOUR_DAYS = 6  # V2 QUARTER_HOUR allows 7 days; 6 days + +/-12h padding = 7 days
+MAX_QUARTER_HOUR_WINDOW = timedelta(hours=12)
+DEFAULT_TIMEZONE = 'Europe/Warsaw'
+MAX_ERROR_DETAIL_LEN = 160
+
+_BEARER_RE = re.compile(r'Bearer\s+\S+', re.IGNORECASE)
+_SECRET_KV_RE = re.compile(
+  r'(authorization|x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret)'
+  r'\s*[:=]\s*["\']?[^\s"\',;}]+["\']?',
+  re.IGNORECASE,
+)
+
+
+def quarter_hour_chunks(
+    day: date,
+    end_day: date | None = None,
+    timezone: str | ZoneInfo = DEFAULT_TIMEZONE,
+) -> list[tuple[datetime, datetime]]:
+  """Slice local calendar day bounds into contiguous UTC windows of at most 12 hours."""
+  if isinstance(day, str):
+    day = date.fromisoformat(day)
+  if end_day is None:
+    end_day = day
+  elif isinstance(end_day, str):
+    end_day = date.fromisoformat(end_day)
+  if end_day < day:
+    return []
+  tz = timezone if isinstance(timezone, ZoneInfo) else ZoneInfo(timezone)
+  start_utc = datetime(day.year, day.month, day.day, 0, 0, tzinfo=tz).astimezone(UTC)
+  next_day = end_day + timedelta(days=1)
+  end_utc = datetime(next_day.year, next_day.month, next_day.day, 0, 0, tzinfo=tz).astimezone(UTC)
+  chunks: list[tuple[datetime, datetime]] = []
+  cursor = start_utc
+  while cursor < end_utc:
+    chunk_end = min(cursor + MAX_QUARTER_HOUR_WINDOW, end_utc)
+    chunks.append((cursor, chunk_end))
+    cursor = chunk_end
+  return chunks
+
+
+def _extract_error_detail(response, secrets: tuple[str | None, ...] = ()) -> str:
+  """Extract sanitized, bounded error details from a JSON error response."""
+  try:
+    data = response.json()
+  except Exception:  # pylint: disable=broad-except
+    return ''
+  if not isinstance(data, dict):
+    return ''
+
+  title = str(data.get('title', '') or '').strip()
+  detail = str(data.get('detail', '') or '').strip()
+  error = str(data.get('error', '') or '').strip()
+  error_desc = str(data.get('error_description', '') or '').strip()
+
+  parts: list[str] = []
+  if title and detail:
+    parts.append(detail if title.lower() in detail.lower() else f'{title} - {detail}')
+  elif detail or title:
+    parts.append(detail or title)
+  if error and error_desc:
+    parts.append(error_desc if error.lower() in error_desc.lower() else f'{error} - {error_desc}')
+  elif error or error_desc:
+    parts.append(error or error_desc)
+
+  text = re.sub(r'\s+', ' ', '; '.join(parts)).strip()
+  if not text:
+    return ''
+  for secret in secrets:
+    if secret and len(secret) >= 4:
+      text = text.replace(secret, '[REDACTED]')
+  text = _BEARER_RE.sub('Bearer [REDACTED]', text)
+  text = _SECRET_KV_RE.sub(r'\1=[REDACTED]', text)
+  return text[:MAX_ERROR_DETAIL_LEN]
 
 
 class SolarEdgeError(Exception):
@@ -70,6 +143,7 @@ class SolarEdgeV2Client:
       client_id: str | None = None,
       client_secret: str | None = None,
       token_url: str | None = None,
+      timezone: str | ZoneInfo = DEFAULT_TIMEZONE,
   ):
     self.credentials = credentials
     self.on_tokens_updated = on_tokens_updated
@@ -79,6 +153,22 @@ class SolarEdgeV2Client:
     self.client_id = client_id
     self.client_secret = client_secret
     self.token_url = token_url or DEFAULT_TOKEN_URL
+    self.timezone: ZoneInfo = timezone if isinstance(timezone, ZoneInfo) else ZoneInfo(timezone)
+    self.calls_made: int = 0
+
+  def _active_secrets(self) -> tuple[str | None, ...]:
+    c = self.credentials
+    return (
+      self.client_secret,
+      getattr(c, 'client_secret', None),
+      getattr(c, 'access_token', None),
+      getattr(c, 'refresh_token', None),
+      getattr(c, 'api_key', None),
+    )
+
+  def _format_error_detail(self, response) -> str:
+    detail = _extract_error_detail(response, secrets=self._active_secrets())
+    return f': {detail}' if detail else ''
 
   def _resolve_oauth_client(self) -> tuple[str | None, str | None]:
     """Return service-level OAuth client credentials, falling back to row fields if present."""
@@ -114,6 +204,7 @@ class SolarEdgeV2Client:
     client_id, client_secret = self._resolve_oauth_client()
     if not (client_id and client_secret and c.refresh_token):
       raise SolarEdgeAuthError('OAuth credentials incomplete')
+    self._count_call()
     try:
       r = self.session.post(
           self.token_url,
@@ -128,7 +219,7 @@ class SolarEdgeV2Client:
     except requests.RequestException as e:
       raise SolarEdgeTransientError(f'token endpoint unreachable: {type(e).__name__}') from e
     if r.status_code in (400, 401, 403):
-      raise SolarEdgeAuthError(f'token refresh rejected ({r.status_code})')
+      raise SolarEdgeAuthError(f'token refresh rejected ({r.status_code}){self._format_error_detail(r)}')
     if r.status_code >= 500 or r.status_code == 429:
       raise SolarEdgeTransientError(f'token endpoint status {r.status_code}')
     body = r.json()
@@ -151,6 +242,7 @@ class SolarEdgeV2Client:
     if (c.calls_today or 0) >= cap:
       raise SolarEdgeTransientError(f'daily SolarEdge call cap ({cap}) reached')
     c.calls_today = (c.calls_today or 0) + 1
+    self.calls_made += 1
     if self.on_tokens_updated:
       self.on_tokens_updated(c)
 
@@ -158,10 +250,11 @@ class SolarEdgeV2Client:
     refreshed = False
     last: SolarEdgeTransientError | None = None
     for attempt in range(MAX_ATTEMPTS):
+      headers = self._headers()
       self._count_call()
       try:
         r = self.session.get(
-            f'{BASE_URL}{path}', params=params, headers=self._headers(), timeout=TIMEOUT
+            f'{BASE_URL}{path}', params=params, headers=headers, timeout=TIMEOUT
         )
       except requests.RequestException as e:
         last = SolarEdgeTransientError(f'request failed: {type(e).__name__}')
@@ -171,7 +264,7 @@ class SolarEdgeV2Client:
           self._access_token(force_refresh=True)
           continue
         if r.status_code in (401, 403, 410):
-          raise SolarEdgeAuthError(f'SolarEdge rejected request ({r.status_code})')
+          raise SolarEdgeAuthError(f'SolarEdge rejected request ({r.status_code}){self._format_error_detail(r)}')
         if r.status_code == 429:
           headers = getattr(r, 'headers', None) or {}
           remaining = headers.get('x-ratelimit-remaining-minute')
@@ -186,7 +279,7 @@ class SolarEdgeV2Client:
         elif r.status_code >= 500:
           last = SolarEdgeTransientError(f'SolarEdge status {r.status_code}')
         elif r.status_code >= 400:
-          raise SolarEdgeError(f'SolarEdge status {r.status_code}')
+          raise SolarEdgeError(f'SolarEdge status {r.status_code}{self._format_error_detail(r)}')
         else:
           return r.json()
       if attempt < MAX_ATTEMPTS - 1:
@@ -215,27 +308,47 @@ class SolarEdgeV2Client:
     except (KeyError, ValueError) as e:
       raise SolarEdgeError('unexpected SolarEdge energy period payload') from e
 
-  def get_energy_15min(self, site_id, day: date, end_day: date | None = None) -> list:
-    """Return ``[{'ts': naive UTC datetime, 'value': kWh}]`` for a local day or range."""
+  def estimate_energy_15min_calls(
+      self,
+      day: date,
+      end_day: date | None = None,
+      timezone: str | ZoneInfo | None = None,
+  ) -> int:
+    """Return the number of <= 12h QUARTER_HOUR requests needed for ``[day, end_day]``."""
+    return len(quarter_hour_chunks(day, end_day, timezone or self.timezone))
+
+  def get_energy_15min(
+      self,
+      site_id,
+      day: date,
+      end_day: date | None = None,
+      timezone: str | ZoneInfo | None = None,
+  ) -> list:
+    """Return deduplicated, chronologically sorted ``[{'ts': naive UTC datetime, 'value': kWh}]``."""
     if isinstance(day, str):
       day = date.fromisoformat(day)
     if end_day is None:
       end_day = day
     elif isinstance(end_day, str):
       end_day = date.fromisoformat(end_day)
-    if (end_day - day).days >= MAX_QUARTER_HOUR_DAYS:
-      end_day = day + timedelta(days=MAX_QUARTER_HOUR_DAYS - 1)
-    start = datetime(day.year, day.month, day.day, 12, tzinfo=UTC) - timedelta(days=1)
-    end = datetime(end_day.year, end_day.month, end_day.day, 12, tzinfo=UTC) + timedelta(days=1)
-    body = self._get(
-        f'/sites/{site_id}/energy',
-        {
-            'resolution': 'QUARTER_HOUR',
-            'from': start.strftime('%Y-%m-%dT%H:%M:%SZ'),
-            'to': end.strftime('%Y-%m-%dT%H:%M:%SZ'),
-        },
+    tz = (
+      timezone
+      if isinstance(timezone, ZoneInfo)
+      else ZoneInfo(timezone) if timezone is not None else self.timezone
     )
-    return _parse_energy(body, local_day=day, local_end_day=end_day)
+    deduped: dict[datetime, float] = {}
+    for chunk_start, chunk_end in quarter_hour_chunks(day, end_day, tz):
+      body = self._get(
+          f'/sites/{site_id}/energy',
+          {
+              'resolution': 'QUARTER_HOUR',
+              'from': chunk_start.strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'to': chunk_end.strftime('%Y-%m-%dT%H:%M:%SZ'),
+          },
+      )
+      for sample in _parse_energy(body, local_day=day, local_end_day=end_day, tz=tz):
+        deduped[sample['ts']] = sample['value']
+    return [{'ts': ts, 'value': deduped[ts]} for ts in sorted(deduped)]
 
 
 def build_authorize_url(
@@ -276,17 +389,8 @@ def exchange_code(
   if r.status_code >= 500 or r.status_code == 429:
     raise SolarEdgeTransientError(f'token endpoint status {r.status_code}')
   if r.status_code != 200:
-    detail = ''
-    try:
-      err = r.json()
-      if isinstance(err, dict):
-        code_name = str(err.get('error', '') or '')[:64]
-        desc = str(err.get('error_description', '') or '')[:120]
-        parts = [p for p in (code_name, desc) if p]
-        if parts:
-          detail = f': {" - ".join(parts)}'
-    except Exception:  # pylint: disable=broad-except
-      pass
+    sanitized = _extract_error_detail(r, secrets=(csec, code))
+    detail = f': {sanitized}' if sanitized else ''
     raise SolarEdgeAuthError(f'authorization code rejected ({r.status_code}{detail})')
   body = r.json()
   ts = now or datetime.now(UTC).replace(tzinfo=None)
@@ -298,7 +402,12 @@ def exchange_code(
 _TS_KEYS = ('date', 'time', 'timestamp', 'from', 'start')
 
 
-def _parse_energy(body: dict, local_day: date | None = None, local_end_day: date | None = None) -> list:
+def _parse_energy(
+    body: dict,
+    local_day: date | None = None,
+    local_end_day: date | None = None,
+    tz: ZoneInfo | None = None,
+) -> list:
   """Convert a V2 Measurements envelope into naive UTC kWh records."""
   if local_end_day is None:
     local_end_day = local_day
@@ -311,8 +420,10 @@ def _parse_energy(body: dict, local_day: date | None = None, local_end_day: date
     if raw is None:
       raise SolarEdgeError('unexpected SolarEdge energy value shape: no timestamp field')
     ts = datetime.fromisoformat(str(raw).replace('Z', '+00:00'))
-    if local_day is not None and not (local_day <= ts.date() <= local_end_day):
-      continue
+    if local_day is not None:
+      sample_day = ts.astimezone(tz).date() if (ts.tzinfo is not None and tz is not None) else ts.date()
+      if not (local_day <= sample_day <= local_end_day):
+        continue
     if ts.tzinfo is not None:
       ts = ts.astimezone(UTC).replace(tzinfo=None)
     results.append({'ts': ts, 'value': float(v['value']) / divisor})

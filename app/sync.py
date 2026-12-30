@@ -62,6 +62,7 @@ class PVStatsSync:
           client_id=CONFIG.SOLAREDGE_CLIENT_ID,
           client_secret=CONFIG.SOLAREDGE_CLIENT_SECRET,
           token_url=CONFIG.SOLAREDGE_TOKEN_URL,
+          timezone=CONFIG.DATE_TIMEZONE,
         )
 
   def _save_solaredge_tokens(self, credentials):
@@ -135,6 +136,8 @@ class PVStatsSync:
       from app.config import CONFIG
       from app.db import add_data, check_sync_status, get_last_full_day, list_full_days, sync_calculations
 
+      se_calls_start = getattr(self.solaredge_api, 'calls_made', None)
+
       if initialize:
         from app.models import DB
         from app.models.pv import EnergaModel, EnergaStorageModel, EnergyModel, SolarEdgeModel
@@ -175,10 +178,9 @@ class PVStatsSync:
       energa_dates = list_full_days(dt_start_date, 'energa', self.tenant_id)
       solaredge_dates = set(list_full_days(dt_start_date, 'solaredge', self.tenant_id))
 
-      from app.ingest.solaredge import MAX_QUARTER_HOUR_DAYS
+      from app.ingest.solaredge import quarter_hour_chunks
       max_se_calls = CONFIG.SOLAREDGE_MAX_CALLS_PER_SYNC
       se_calls_made = 0
-      se_fetched_until = None
       actual_end_date = dt_end_date
 
       dt = dt_start_date
@@ -191,19 +193,27 @@ class PVStatsSync:
           else:
             return dt_start_date, dt-ONE_DAY, 'Energa:-1'
 
-        if self.solaredge_api is not None and dt not in solaredge_dates and (se_fetched_until is None or dt > se_fetched_until):
-          if max_se_calls and se_calls_made >= max_se_calls:
-            logging.info("Reached SOLAREDGE_MAX_CALLS_PER_SYNC (%s) for tenant %s at %s; pacing remaining days to next sync",
-                         max_se_calls, self.tenant_id, dt)
+        if self.solaredge_api is not None and dt not in solaredge_dates:
+          if se_calls_start is not None:
+            se_calls_made = self.solaredge_api.calls_made - se_calls_start
+          calls_needed = (
+            self.solaredge_api.estimate_energy_15min_calls(dt)
+            if hasattr(self.solaredge_api, 'estimate_energy_15min_calls')
+            else len(quarter_hour_chunks(dt, dt, CONFIG.DATE_TIMEZONE))
+          )
+          if max_se_calls and (se_calls_made + calls_needed) > max_se_calls:
+            logging.info("Reached SOLAREDGE_MAX_CALLS_PER_SYNC (%s) for tenant %s at %s (used=%s, next=%s); pacing remaining days to next sync",
+                         max_se_calls, self.tenant_id, dt, se_calls_made, calls_needed)
             actual_end_date = dt - ONE_DAY
             break
-          batch_end = min(dt + timedelta(days=MAX_QUARTER_HOUR_DAYS - 1), dt_end_date)
-          logging.info("Getting data from SolarEdge for %s .. %s", dt, batch_end)
-          solaredge_data = self._get_data_from_solaredge(dt, end_day=batch_end)
-          se_calls_made += 1
+          logging.info("Getting data from SolarEdge for %s (%s chunk calls)", dt, calls_needed)
+          solaredge_data = self._get_data_from_solaredge(dt)
+          if se_calls_start is not None:
+            se_calls_made = self.solaredge_api.calls_made - se_calls_start
+          else:
+            se_calls_made += calls_needed
           if solaredge_data is not None:
             add_data(source_name='solaredge', tenant_id=self.tenant_id, data=solaredge_data)
-            se_fetched_until = batch_end
           else:
             return dt_start_date, dt-ONE_DAY, 'SolarEdge:-1'
 

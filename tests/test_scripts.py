@@ -103,3 +103,34 @@ def test_secret_scan_passes_repo_and_catches_synthetic_leak(tmp_path):
     check=False,
   )
   assert scan.returncode != 0, 'Expected gitleaks to detect synthetic AWS key'
+
+
+@pytest.mark.parametrize('compose_name', ['docker-compose.yml', 'docker-compose.prebuilt.yml'])
+def test_worker_healthcheck_uses_proc_not_pgrep(compose_name, tmp_path):
+  import yaml
+
+  compose = yaml.safe_load((REPO_ROOT / compose_name).read_text(encoding='utf-8'))
+  cmd = compose['services']['worker']['healthcheck']['test']
+  assert isinstance(cmd, list) and len(cmd) >= 4
+  joined = ' '.join(str(part) for part in cmd)
+  assert 'pgrep' not in joined
+  assert cmd[0] == 'CMD'
+  assert cmd[1] == 'python'
+  assert cmd[2] == '-c'
+  snippet = cmd[3]
+  assert '/proc' in snippet
+  assert 'app.worker' in snippet
+  assert 'getpid' in snippet
+
+  fake_proc = tmp_path / 'proc'
+  (fake_proc / '101').mkdir(parents=True)
+  # Another process mentioning app.worker inside a -c string must not match.
+  (fake_proc / '101' / 'cmdline').write_bytes(b'python\x00-c\x00print("app.worker")\x00')
+  patched = snippet.replace('/proc', str(fake_proc))
+  miss = subprocess.run([sys.executable, '-c', patched], capture_output=True, text=True, check=False)
+  assert miss.returncode != 0, f'Expected non-zero when app.worker absent in {compose_name}'
+
+  (fake_proc / '202').mkdir(parents=True)
+  (fake_proc / '202' / 'cmdline').write_bytes(b'python\x00-m\x00app.worker\x00')
+  hit = subprocess.run([sys.executable, '-c', patched], capture_output=True, text=True, check=False)
+  assert hit.returncode == 0, f'Expected exit 0 when app.worker running in {compose_name}: {hit.stderr}'
