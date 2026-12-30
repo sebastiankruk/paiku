@@ -14,6 +14,14 @@ reconstruct them: writing a summary from commit subjects would be guesswork abou
 intent, and a changelog that guesses is worse than an absent one. `0.10.0` is the
 first release cut under the process this entry establishes.
 
+## [0.19.2] - UNRELEASED
+
+### Added
+
+### Changed
+
+### Fixed
+
 ## [0.19.1] - 2026-12-29
 
 ### Fixed

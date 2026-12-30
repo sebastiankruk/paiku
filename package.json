@@ -1,7 +1,7 @@
 {
   "name": "paiku",
   "//version": "Generated from pyproject.toml [project].version by `python scripts/version.py sync`. Do not edit the version field by hand; run that command instead.",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "description": "Tracking production (with SolarEdge) and consumption (from Energa) of energy with photovoltaic installation",
   "repository": {
     "type": "git",

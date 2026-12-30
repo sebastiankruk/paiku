@@ -25,4 +25,4 @@
 # output of that declaration, and `python scripts/version.py check` fails if it
 # disagrees with it.
 
-VERSION = "0.19.1"
+VERSION = "0.19.2"

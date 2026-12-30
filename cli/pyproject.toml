@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paiku-cli"
-version = "0.19.1"
+version = "0.19.2"
 description = "Standalone multi-instance CLI wrapper for paiku deployments"
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"

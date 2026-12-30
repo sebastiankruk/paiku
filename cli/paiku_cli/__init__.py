@@ -17,5 +17,5 @@
 # Regenerate with: python scripts/version.py sync
 """Standalone multi-instance CLI wrapper for paiku deployments."""
 
-VERSION = "0.19.1"
+VERSION = "0.19.2"
 __version__ = VERSION
